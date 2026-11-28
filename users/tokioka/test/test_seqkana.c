@@ -86,6 +86,13 @@ int main(){
   run("fa waits","p +y +d @40 | -d -y","| f ~ a ");
   run("fa seq","pyd","f ~ a ");
   run("dhi then ka held d","p +m +; +s -; -s f | -m","d ~ h ~ i k ~ a | ");
+  run("xa","pzd","x ~ a ");
+  run("xi held","p +z +s -z -s","x ~ i ");
+  run("xka","pzhd","x ~ k ~ a ");
+  run("xke","pzha","x ~ k ~ e ");
+  run("xwa","pzud","x ~ w ~ a ");
+  run("xtu","pzje","x ~ t ~ u ");
+  run("xyo","pzof","x ~ y ~ o ");
   run("kw then a","p +h +u -h -u d","k ~ w ~ a ");
   run("kwa held","p +h +u +d -h -u -d","k ~ w ~ a ");
   run("pi u slow","p +h @70 +u -h -u","p ~ i xyuu ");
