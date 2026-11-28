@@ -15,6 +15,8 @@ bool     sq_pending(void);
 bool     sq_can_chord(uint8_t a, uint8_t b);
 bool     sq_mark_chord(uint8_t a, uint8_t b, uint16_t time);
 bool     sq_down(uint8_t pos);
+// The key is still down but was spent on a gairaion, so it is no modifier.
+bool     sq_used(uint8_t pos);
 uint16_t sq_down_ms(uint8_t pos, uint16_t time);
 void     sq_cancel(uint8_t pos);
 void     sq_forget(uint8_t pos);

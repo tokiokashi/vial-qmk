@@ -20,6 +20,8 @@ extern bool    ng_post_shift; // a shift pressed after the kana still applies
 // Whether the key at pos is held down, and for how long.
 bool     ng_down(uint8_t pos);
 uint16_t ng_down_ms(uint8_t pos, uint16_t time);
+// The key is still down but its kana is sent, so it makes no modifier.
+bool     ng_used(uint8_t pos);
 // Drop a held key from the engine, so it gives no kana when released.
 void ng_cancel(uint8_t pos);
 // Drop a key that is already up, so it gives no kana.

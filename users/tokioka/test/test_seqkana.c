@@ -82,6 +82,7 @@ int main(){
   run("fa on tick","p +y +d @60 | -y -d","f ~ a | ");
   run("fa waits","p +y +d @40 | -d -y","| f ~ a ");
   run("fa seq","pyd","f ~ a ");
+  run("dhi then ka held d","p +m +; +s -; -s f | -m","d ~ h ~ i k ~ a | ");
   run("kw then a","p +h +u -h -u d","k ~ w ~ a ");
   run("kwa held","p +h +u +d -h -u -d","k ~ w ~ a ");
   run("pi u slow","p +h @70 +u -h -u","p ~ i xyuu ");

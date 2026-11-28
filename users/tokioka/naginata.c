@@ -693,6 +693,8 @@ bool ng_down(uint8_t pos) {
     return pos < NG_KEYS && keys[pos].down;
 }
 
+bool ng_used(uint8_t pos) { return ng_sequential && sq_used(pos); }
+
 uint16_t ng_down_ms(uint8_t pos, uint16_t time) {
     if (ng_sequential) return sq_down_ms(pos, time);
     return pos < NG_KEYS ? start_ago(&keys[pos], time) : 0;

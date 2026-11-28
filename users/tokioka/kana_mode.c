@@ -100,7 +100,7 @@ static uint8_t mod_tap_mods(uint16_t keycode) {
 static void take_held_mods(uint16_t time) {
     uint8_t mods = 0;
     for (uint8_t p = 0; p < NG_KEYS; p++) {
-        if (retro_mods[p] || !ng_down(p)) continue;
+        if (retro_mods[p] || !ng_down(p) || ng_used(p)) continue;
         uint16_t kc = keycode_at_keymap_location(0, key_at[p].row, key_at[p].col);
         if (!IS_QK_MOD_TAP(kc)) continue;
         ng_cancel(p);
@@ -135,7 +135,7 @@ static bool is_vm(int8_t p) { return p == NG_POS_V || p == NG_POS_M; }
 // A held tap-hold key pressed before p, or -1.
 static int8_t held_tap_hold_before(uint8_t p, uint16_t time) {
     for (uint8_t h = 0; h < NG_KEYS; h++) {
-        if (h == p || retro_mods[h] || !ng_down(h)) continue;
+        if (h == p || retro_mods[h] || !ng_down(h) || ng_used(h)) continue;
         // The ? pair is a kana chord however it is released.
         if (ng_mark_chord(h, p, time)) continue;
         if (ng_down_ms(h, time) <= ng_down_ms(p, time)) continue;
@@ -191,7 +191,7 @@ static void vm_word_task(void) {
     int8_t p = vm_hold;
     vm_hold  = -1;
     uint16_t kc = keycode_at_keymap_location(0, key_at[p].row, key_at[p].col);
-    if (!ng_down(p) || !IS_QK_MOD_TAP(kc) || !naginata_on()) return;
+    if (!ng_down(p) || ng_used(p) || !IS_QK_MOD_TAP(kc) || !naginata_on()) return;
     ng_cancel(p);
     vm_word         = p;
     vm_word_letters = 0;
@@ -255,7 +255,7 @@ static bool inner_to_mods(uint16_t time, int8_t cur) {
     inner_pos  = -1;
     for (uint8_t q = 0; q < NG_KEYS; q++) {
         if (q != p) {
-            if (q == h || retro_mods[q] || !ng_down(q) || ng_down_ms(q, time) >= hd) continue;
+            if (q == h || retro_mods[q] || !ng_down(q) || ng_used(q) || ng_down_ms(q, time) >= hd) continue;
             // A held tap-hold key becomes its modifier along with the holder.
             if (IS_QK_MOD_TAP(keycode_at_keymap_location(0, key_at[q].row, key_at[q].col))) continue;
         }
