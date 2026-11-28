@@ -17,7 +17,8 @@
 //   but H and U pressed within ng_mark_gap_ms are k and w even when let go
 //   before the vowel, as are any two keys of a cluster.
 //   Consonants and then a key that spells no gairaion give nothing, and the
-//   key is taken as usual.
+//   key is taken as usual. The letter l spells the small kana as the IME
+//   does, as P, W and D for ぁ and P, W, H and D for ヵ.
 // - D and then P is the toku key: then H, J, K or L gives an arrow, T and Y
 //   the leaders, and [ or ] from another layer z[ or z]. L and then P makes
 //   [ and ] s[ and s]. The back faces of T, Y and B are !, ? and ・, and D
@@ -96,6 +97,7 @@ static bool is_vowel(char c) { return c == 'a' || c == 'i' || c == 'u' || c == '
 static const char *const clusters[][2] = {
     {"ht", "th"}, {"dh", "dh"}, {"st", "ts"}, {"hw", "wh"}, {"kw", "kw"}, {"gw", "gw"}, {"sw", "sw"},
     {"wz", "zw"}, {"ch", "ch"}, {"hs", "sh"}, {"tw", "tw"}, {"dw", "dw"}, {"fy", "fy"}, {"vy", "vy"},
+    {"kl", "lk"}, {"lw", "lw"}, {"lt", "lt"}, {"ly", "ly"},
 };
 
 // Gairaion with no y before the vowel. Any one consonant, y and a vowel, as
@@ -112,6 +114,8 @@ static const char *const gairai[] = {
     "fa",  "fi",  "fe",  "fo",  "va",  "vi",  "vu",  "ve",  "vo",  "thi", "thu", "dhi", "dhu",
     "twu", "dwu", "wi",  "we",  "who", "tsa", "tsi", "tse", "tso", "che", "she", "je",  "ja",
     "ju",  "jo",  "ye",  "qa",  "qi",  "qe",  "qo",  "kwa", "gwa", "swi", "zwi", "fyu", "vyu",
+    // The small kana, spelt as the IME spells them.
+    "la",  "li",  "lu",  "le",  "lo",  "lka", "lke", "lwa", "ltu", "lya", "lyu", "lyo",
 };
 
 // The kana of the i row, after which や, ゆ, よ, う and お change.

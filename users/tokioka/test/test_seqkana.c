@@ -94,6 +94,13 @@ int main(){
   run("small tu","lln","l ~ t ~ u ");
   run("small none gives front","llw","k ~ o ");
   run("small ya after ki","/llz","ki l ~ y ~ a ");
+  run("la","pwd","l ~ a ");
+  run("li held","p +w +s -w -s","l ~ i ");
+  run("lka","pwhd","l ~ k ~ a ");
+  run("lke","pwha","l ~ k ~ e ");
+  run("lwa","pwud","l ~ w ~ a ");
+  run("ltu","pwje","l ~ t ~ u ");
+  run("lyo","pwof","l ~ y ~ o ");
   run("kw then a","p +h +u -h -u d","k ~ w ~ a ");
   run("kwa held","p +h +u +d -h -u -d","k ~ w ~ a ");
   run("pi u slow","p +h @70 +u -h -u","p ~ i xyuu ");
