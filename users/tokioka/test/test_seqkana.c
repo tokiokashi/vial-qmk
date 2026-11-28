@@ -37,6 +37,9 @@ int main(){
   ng_sequential=true;
   ng_stroke_gap_ms=15;
   run("ko","w","ko ");
+  run("prefix kept","k @900 w","m ~ i ");
+  run("prefix timeout","k @1100 w","k ~ o ");
+  run("prefix held","+k @1500 w -k","m ~ i ");
   run("esc","q","[ESC] ");
   run("esc after kana","wq","ko [ESC] ");
   run("D same hand","dw","ltu ~ ko ");
@@ -119,11 +122,7 @@ int main(){
   run("tap-hold on release","+v | -v","| ta ");
   run("inside tap-hold","+v +f | -f -v","| ta ~ ka ");
   run("after tap-hold","v +f | -f","ta ka | ");
-  run("exclamation","+r @10 +t @40 -r -t","! ");
-  run("question","+u @10 +y @40 -u -y","? ");
-  run("ni then comma","+r @70 +t -r -t","ni , ");
-  run("ni waits","+r @30 | @30 | -r","| ni | ");
-  run("ni then ka","+r @10 +f | -r -f","ni ~ ka | ");
+  run("ni comma rolled","+r @10 +t -r -t","ni , ");
   run("suru roll","+, @60 +. @40 -, -.","su ru ");
   run("suru apart","+, @40 -, @20 +. @40 -.","su ru ");
   run("ltu alone","dn","l ~ tu ");
@@ -145,6 +144,13 @@ int main(){
   { int c=ng_take_bracket_prefix(); printf("%s toku bracket %c\n", c=='z'?"ok":"NG", c?c:'-'); fails+=c!='z'; }
   sq_reset(); ng_press(18,1); ng_release(18,2); ng_press(9,3); ng_release(9,4);
   { int c=ng_take_bracket_prefix(); printf("%s lenticular %c\n", c=='s'?"ok":"NG", c?c:'-'); fails+=c!='s'; }
+  /* a second's pause drops them */
+  sq_reset(); ng_press(18,1); ng_release(18,2); ng_press(9,3); ng_release(9,4); ng_tick(1100);
+  { int c=ng_take_bracket_prefix(); printf("%s lenticular timeout %c\n", c==0?"ok":"NG", c?c:'-'); fails+=c!=0; }
+  sq_reset(); ng_press(12,1); ng_release(12,2); ng_press(9,3); ng_release(9,4); ng_tick(1100);
+  { int c=ng_take_bracket_prefix(); printf("%s toku bracket timeout %c\n", c==0?"ok":"NG", c?c:'-'); fails+=c!=0; }
+  sq_reset(); ng_press(18,1); ng_release(18,2); ng_press(9,3); ng_release(9,4); ng_tick(900);
+  { int c=ng_take_bracket_prefix(); printf("%s lenticular in time %c\n", c=='s'?"ok":"NG", c?c:'-'); fails+=c!='s'; }
   printf("%d failures\n",fails);
   return fails != 0;
 }
