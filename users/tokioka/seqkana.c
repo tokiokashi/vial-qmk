@@ -26,7 +26,8 @@
 //   are ゅう and ょう. L before them gives the other one.
 // - Q is Esc.
 // - Del right after a prefix key drops the prefix, and so does a pause of
-//   ng_prefix_timeout_ms with no key down.
+//   ng_prefix_timeout_ms with no key down. The pause also drops the [ and ]
+//   of the toku key and of L and then P.
 // - A kana typed with n keys is sent as n parts of its romaji, ng_stroke_gap_ms
 //   apart, so a typing tester that counts signals 10 ms apart counts the keys.
 //   Keys left over by a short romaji, as あ typed with K and V, are added to
@@ -627,7 +628,7 @@ void sq_press(uint8_t pos, uint16_t time) {
 }
 
 void sq_tick(uint16_t time) {
-    if (prefix != PRE_NONE && !qlen && ng_prefix_timeout_ms && (uint16_t)(time - last_event) > ng_prefix_timeout_ms) {
+    if ((prefix != PRE_NONE || bracket_prefix) && !qlen && ng_prefix_timeout_ms && (uint16_t)(time - last_event) > ng_prefix_timeout_ms) {
         bool down = false;
         for (uint8_t p = 0; p < NG_KEYS; p++) down |= keys[p].down;
         if (!down) {

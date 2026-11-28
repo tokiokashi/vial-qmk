@@ -144,6 +144,13 @@ int main(){
   { int c=ng_take_bracket_prefix(); printf("%s toku bracket %c\n", c=='z'?"ok":"NG", c?c:'-'); fails+=c!='z'; }
   sq_reset(); ng_press(18,1); ng_release(18,2); ng_press(9,3); ng_release(9,4);
   { int c=ng_take_bracket_prefix(); printf("%s lenticular %c\n", c=='s'?"ok":"NG", c?c:'-'); fails+=c!='s'; }
+  /* a second's pause drops them */
+  sq_reset(); ng_press(18,1); ng_release(18,2); ng_press(9,3); ng_release(9,4); ng_tick(1100);
+  { int c=ng_take_bracket_prefix(); printf("%s lenticular timeout %c\n", c==0?"ok":"NG", c?c:'-'); fails+=c!=0; }
+  sq_reset(); ng_press(12,1); ng_release(12,2); ng_press(9,3); ng_release(9,4); ng_tick(1100);
+  { int c=ng_take_bracket_prefix(); printf("%s toku bracket timeout %c\n", c==0?"ok":"NG", c?c:'-'); fails+=c!=0; }
+  sq_reset(); ng_press(18,1); ng_release(18,2); ng_press(9,3); ng_release(9,4); ng_tick(900);
+  { int c=ng_take_bracket_prefix(); printf("%s lenticular in time %c\n", c=='s'?"ok":"NG", c?c:'-'); fails+=c!='s'; }
   printf("%d failures\n",fails);
   return fails != 0;
 }
