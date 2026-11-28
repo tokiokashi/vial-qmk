@@ -142,6 +142,7 @@ typedef struct {
     uint16_t t_down;
     bool     down;
     bool     live; // in the queue, not decided yet
+    bool     used; // still down, but spent on a gairaion, so no modifier
 } sqkey_t;
 
 static sqkey_t  keys[NG_KEYS];
@@ -523,6 +524,7 @@ static void close_group(uint8_t end) {
         from = 0;
     }
     for (uint8_t n = end - (uint8_t)from; n; n--) {
+        keys[queue[from]].used = keys[queue[from]].down;
         queue_drop((uint8_t)from);
         strokes++;
     }
@@ -591,6 +593,8 @@ static void run_queue(uint8_t pos) {
             uint8_t a = queue[0], b = queue[1];
             pcons[0]  = letter(a);
             pcons[1]  = letter(b);
+            keys[a].used = keys[a].down;
+            keys[b].used = keys[b].down;
             npcons    = 2;
             prefix    = PRE_PC;
             queue_drop(0);
@@ -623,7 +627,7 @@ static bool chord_pending(void);
 // with its modifier.
 static bool tap_hold_pending(void) {
     for (uint8_t p = 0; p < NG_KEYS; p++) {
-        if ((keys[p].down || keys[p].live) && ng_is_tap_hold(p)) return true;
+        if (((keys[p].down && !keys[p].used) || keys[p].live) && ng_is_tap_hold(p)) return true;
     }
     return false;
 }
@@ -636,6 +640,7 @@ void sq_press(uint8_t pos, uint16_t time) {
     }
     keys[pos].down   = true;
     keys[pos].live   = true;
+    keys[pos].used   = false;
     keys[pos].t_down = time;
     queue[qlen++]    = pos;
     sent_in_call     = false;
@@ -668,6 +673,7 @@ void sq_release(uint8_t pos, uint16_t time) {
     (void)time;
     if (pos >= NG_KEYS) return;
     keys[pos].down = false;
+    keys[pos].used = false;
     sent_in_call   = false;
     if (grp) {
         // A consonant key let go after the vowel leaves the gairaion open.
@@ -725,6 +731,8 @@ bool sq_mark_chord(uint8_t a, uint8_t b, uint16_t time) {
 }
 
 bool sq_down(uint8_t pos) { return pos < NG_KEYS && keys[pos].down; }
+
+bool sq_used(uint8_t pos) { return pos < NG_KEYS && keys[pos].used; }
 
 uint16_t sq_down_ms(uint8_t pos, uint16_t time) { return pos < NG_KEYS ? (uint16_t)(time - keys[pos].t_down) : 0; }
 
