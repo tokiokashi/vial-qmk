@@ -37,6 +37,9 @@ int main(){
   ng_sequential=true;
   ng_stroke_gap_ms=15;
   run("ko","w","ko ");
+  run("prefix kept","k @900 w","m ~ i ");
+  run("prefix timeout","k @1100 w","k ~ o ");
+  run("prefix held","+k @1500 w -k","m ~ i ");
   run("esc","q","[ESC] ");
   run("esc after kana","wq","ko [ESC] ");
   run("D same hand","dw","ltu ~ ko ");

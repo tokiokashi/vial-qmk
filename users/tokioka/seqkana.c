@@ -25,7 +25,8 @@
 // - や, ゆ and よ right after a kana of the i row are small, and う and お
 //   are ゅう and ょう. L before them gives the other one.
 // - Q is Esc.
-// - Del right after a prefix key drops the prefix.
+// - Del right after a prefix key drops the prefix, and so does a pause of
+//   ng_prefix_timeout_ms with no key down.
 // - A kana typed with n keys is sent as n parts of its romaji, ng_stroke_gap_ms
 //   apart, so a typing tester that counts signals 10 ms apart counts the keys.
 //   Keys left over by a short romaji, as あ typed with K and V, are added to
@@ -151,6 +152,9 @@ static prefix_t prefix;
 static const char *last;
 
 uint8_t ng_stroke_gap_ms = 15;
+// A prefix left with no key down for this long is dropped.
+uint16_t        ng_prefix_timeout_ms = 1000;
+static uint16_t last_event;
 // Keys typed for the kana not sent yet, and whether this call sent anything.
 static uint8_t strokes;
 // Keys typed for kana sent already that their romaji was too short to show.
@@ -608,6 +612,7 @@ void sq_press(uint8_t pos, uint16_t time) {
         int8_t i = queue_index(pos);
         if (i >= 0) queue_drop((uint8_t)i);
     }
+    last_event       = time;
     keys[pos].down   = true;
     keys[pos].live   = true;
     keys[pos].used   = false;
@@ -622,13 +627,23 @@ void sq_press(uint8_t pos, uint16_t time) {
 }
 
 void sq_tick(uint16_t time) {
+    if (prefix != PRE_NONE && !qlen && ng_prefix_timeout_ms && (uint16_t)(time - last_event) > ng_prefix_timeout_ms) {
+        bool down = false;
+        for (uint8_t p = 0; p < NG_KEYS; p++) down |= keys[p].down;
+        if (!down) {
+            prefix         = PRE_NONE;
+            npcons         = 0;
+            bracket_prefix = 0;
+            drop_strokes(0);
+        }
+    }
     if (!grp || (uint16_t)(time - grp_since) <= ng_mark_gap_ms) return;
     sent_in_call = false;
     close_group(qlen);
 }
 
 void sq_release(uint8_t pos, uint16_t time) {
-    (void)time;
+    last_event = time;
     if (pos >= NG_KEYS) return;
     keys[pos].down = false;
     keys[pos].used = false;
