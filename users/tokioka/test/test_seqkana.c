@@ -36,6 +36,7 @@ static void run(const char *name,const char *sc,const char *want){
 int main(){
   ng_sequential=true;
   ng_stroke_gap_ms=15;
+  ng_youon_gap_ms=70; /* the keys of the scripts go down 60 ms apart */
   run("ko","w","ko ");
   run("prefix kept","k @900 w","m ~ i ");
   run("prefix timeout","k @1100 w","k ~ o ");
@@ -57,20 +58,21 @@ int main(){
   run("ga","lf","g ~ a ");
   run("ba","ld","b ~ a ");
   run("ge","lk","g ~ e ");
-  run("bo","lr","b ~ o ");
+  run("bo","le","b ~ o ");
   run("vu","lu","v ~ u ");
   run("be","lg","b ~ e ");
   run("L yo plain","lc","y ~ o ");
   run("pa","pd","p ~ a ");
   run("pi","ph","p ~ i ");
   run("sha","iz","si xya ");
-  run("nya exc","rz","ni ya ");
-  run("nya via L","rlz","ni x ~ ya ");
-  run("nyo exc","rc","ni yo ");
-  run("kyou","/g","ki xyou ");
+  run("nya chord",";z","ni xya ");
+  run("nya via L","+; +l +z -; -l -z","ni y ~ a ");
+  run("nyo chord",";c","ni xyo ");
+  run("kyou","/r","ki xyou ");
   run("syuu","iu","si xyuu ");
-  run("siu via L","ilu","si u ");
-  run("sio via L","ilg","si o ");
+  run("siu via L","+i +l +u -i -l -u","si u ");
+  run("vu after si","ilu","si v ~ u ");
+  run("sio via L","+i +l +r -i -l -r","si o ");
   run("gyo","l/c","g ~ i xyo ");
   run("pyo","phc","p ~ i xyo ");
   run("roll ka-i","+f +s -f -s","ka i ");
@@ -101,9 +103,33 @@ int main(){
   run("lwa","pwud","l ~ w ~ a ");
   run("ltu","pwje","l ~ t ~ u ");
   run("lyo","pwof","l ~ y ~ o ");
+  run("kya after a pause","/ @500 z","ki ya ");
+  run("kyou after a pause","/ @500 r","ki o ");
+  run("kya slow","/ @400 z","ki ya ");
+  run("kya reversed","+z +/ -z -/","ki ~ xya ");
+  run("kyuu reversed","+u +/ -u -/","ki ~ xyuu ");
+  run("gya reversed","l +z +/ -z -/","g ~ i ~ xya ");
+  run("ya then ki","z @100 /","ya ki ");
+  run("hya no prefix","+h +z -h -z","hi ~ xya ");
+  run("hya reversed no prefix","+z +h -z -h","hi ~ xya ");
+  run("mya no prefix","+w +z -w -z","mi ~ xya ");
+  run("tya no prefix","+. +z -. -z","ti ~ xya ");
+  run("bya","l +h +z -h -z","b ~ i xya ");
+  run("dya","l +. +z -. -z","d ~ i xya ");
+  run("na alone","h @100 |","na | ");
+  run("na then ya apart","h @100 z","na ya ");
+  run("me on O","do","m ~ e ");
+  run("hya reversed","d +z +h -z -h","h ~ i ~ xya ");
+  run("hya","d +h +z -h -z","h ~ i xya ");
+  run("myo reversed","k +c +w -c -w","m ~ i ~ xyo ");
+  run("ltu ya after D","d @100 z","ltu ~ ya ");
+  run("u by tick","u @100 | /","u | ki ");
+  run("yo si apart","c @100 i","yo si ");
+  run("ya alone","z","ya ");
+  run("u alone held","+u @200 -u","u ");
   run("kw then a","p +h +u -h -u d","k ~ w ~ a ");
   run("kwa held","p +h +u +d -h -u -d","k ~ w ~ a ");
-  run("pi u slow","p +h @70 +u -h -u","p ~ i xyuu ");
+  run("pi u slow","p +h @70 +u -h -u","p ~ i u ");
   run("thi seq","pj;s","t ~ h ~ i ");
   run("zye seq","p. +s +a -s -a","z ~ y ~ e ");
   run("tsa seq hold","pj +l +d -l -d","t ~ s ~ a ");
@@ -124,7 +150,7 @@ int main(){
   run("pi si fast","p +h @10 +i -h -i","p ~ i si ");
   run("dhi","p +m @10 +; @10 +s -m -; -s","d ~ h ~ i ");
   run("pitta roll","p +h +d +v -h -d -v","p ~ i ltu ~ ta ");
-  run("other key closes","p +y +d +h -y -d -h","f ~ a ~ - ");
+  run("other key closes","p +y +d +h -y -d -h","f ~ a n ~ a ");
   run("Del cancel","d!w","k ~ o ");
   run("Del carried","d!a","t ~ o ");
   run("Del no prefix","w!","ko [DEL] ");
@@ -137,7 +163,7 @@ int main(){
   run("tap-hold on release","+v | -v","| ta ");
   run("inside tap-hold","+v +f | -f -v","| ta ~ ka ");
   run("after tap-hold","v +f | -f","ta ka | ");
-  run("ni comma rolled","+r @10 +t -r -t","ni , ");
+  run("ni comma rolled","+; @10 +t -; -t","ni , ");
   run("suru roll","+, @60 +. @40 -, -.","su ru ");
   run("suru apart","+, @40 -, @20 +. @40 -.","su ru ");
   run("ltu alone","dn","l ~ tu ");
@@ -153,7 +179,7 @@ int main(){
   run("ta","v","ta ");
   run("ltu ta","dv","ltu ~ ta ");
   run("a carried","kv f","a k ~ a ");
-  run("e a carried","kx kv ws","e a k ~ o i ");
+  run("e a carried","kx kv ws","e a k ~ o ~ i ");
   /* [ after the toku key and after L then P */
   sq_reset(); out[0]=0; ng_press(12,1); ng_release(12,2); ng_press(9,3); ng_release(9,4);
   { int c=ng_take_bracket_prefix(); printf("%s toku bracket %c\n", c=='z'?"ok":"NG", c?c:'-'); fails+=c!='z'; }
