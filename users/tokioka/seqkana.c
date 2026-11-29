@@ -40,6 +40,11 @@
 //   apart, so a typing tester that counts signals 10 ms apart counts the keys.
 //   Keys left over by a short romaji, as あ typed with K and V, are added to
 //   the parts of the kana sent next.
+// - The romaji is the one typed by hand, so a typing game counts no more
+//   letters: a youon chord goes out as kya, kyuu or ja, and っ is held until
+//   the next kana and doubles its consonant, as kka, or goes out as ltu
+//   before a kana of the n row, a vowel or the end. Other small kana use l.
+//   A key with a kana of the i row waits up to ng_youon_gap_ms for its youon.
 //
 // Keys are taken in the order they went down. A key is decided as it goes
 // down, with the keys before it, unless it is a prefix key or a tap-hold key,
@@ -210,7 +215,7 @@ static bool is_uo(const char *k) { return k && (!strcmp(k, "u") || !strcmp(k, "o
 
 // The romaji goes out in as many parts as the keys typed for it and those
 // carried over: one letter each, and the rest with the last part.
-static void send(const char *r, const char *kana) {
+static void emit(const char *r, const char *kana) {
     size_t len = strlen(r), want = (strokes ? strokes : 1) + carry, parts = want < len ? want : len;
     carry      = want - parts > CARRY_MAX ? CARRY_MAX : (uint8_t)(want - parts);
     for (size_t i = 0; i < parts; i++) {
@@ -228,6 +233,109 @@ static void send(const char *r, const char *kana) {
     last_at = now;
 }
 
+// っ is held until the next kana, which then goes out with its consonant
+// doubled, as kka for っか, the way it is typed in romaji. Before a kana that
+// cannot be doubled, as one of the n row or a vowel, it goes out as ltu.
+static bool    ltu;
+static uint8_t ltu_strokes;
+
+// The kana of the i row is held while a youon may follow, so that both go
+// out as one romaji, as kya for きゃ.
+static const char *pend_i;
+static uint8_t     pend_i_strokes;
+static bool        capture;
+
+static void put(const char *r, const char *kana) {
+    if (ltu) {
+        ltu = false;
+        char c = r[0];
+        if (c >= 'a' && c <= 'z' && !strchr("aiueonlx", c)) {
+            char b[12] = {c};
+            strncpy(b + 1, r, sizeof(b) - 2);
+            strokes += ltu_strokes;
+            emit(b, kana);
+            return;
+        }
+        uint8_t s = strokes;
+        strokes   = ltu_strokes;
+        emit("ltu", NULL);
+        strokes = s;
+    }
+    emit(r, kana);
+}
+
+static void flush_ltu(void) {
+    if (!ltu) return;
+    ltu       = false;
+    uint8_t s = strokes;
+    strokes   = ltu_strokes;
+    emit("ltu", NULL);
+    strokes = s;
+}
+
+static void flush_pend(void) {
+    if (!pend_i) return;
+    const char *k = pend_i;
+    pend_i        = NULL;
+    uint8_t s     = strokes;
+    strokes       = pend_i_strokes;
+    put(k, k);
+    strokes = s;
+}
+
+static void send(const char *r, const char *kana) {
+    if (!strcmp(r, "ltu")) {
+        flush_pend();
+        flush_ltu();
+        ltu         = true;
+        ltu_strokes = strokes;
+        strokes     = 0;
+        last        = NULL;
+        last_at     = now;
+        return;
+    }
+    if (capture && is_i_row(kana)) {
+        capture        = false;
+        pend_i         = kana;
+        pend_i_strokes = strokes;
+        strokes        = 0;
+        last           = kana;
+        last_at        = now;
+        return;
+    }
+    flush_pend();
+    put(r, kana);
+}
+
+// や, ゆ, よ, う or お after the kana of the i row: with the kana held, both
+// as one romaji, as kya, kyuu or ja; else small with l, as lya.
+static void send_youon(const char *k) {
+    char tail[4];
+    if (is_y(k)) {
+        strcpy(tail, k);
+    } else {
+        strcpy(tail, k[0] == 'u' ? "yuu" : "you");
+    }
+    char r[12];
+    if (pend_i) {
+        size_t n = strlen(pend_i) - 1;
+        if (n == 1 && pend_i[0] == 'z') {
+            strcpy(r, "j");
+            strcat(r, tail + 1);
+        } else {
+            memcpy(r, pend_i, n);
+            r[n] = 0;
+            strcat(r, tail);
+        }
+        strokes += pend_i_strokes;
+        pend_i = NULL;
+    } else {
+        strcpy(r, "l");
+        strcat(r, tail);
+    }
+    put(r, NULL);
+}
+
 // っ before the kana of the key k, each with its own key: the prefix keys
 // before k go with っ.
 static void send_ltu(void) {
@@ -236,10 +344,7 @@ static void send_ltu(void) {
     strokes = 1;
 }
 
-static void send_small_y(const char *y) {
-    static const char *const small[] = {"xya", "xyu", "xyo"};
-    send(small[y[1] == 'a' ? 0 : y[1] == 'u' ? 1 : 2], NULL);
-}
+static void send_small_y(const char *y) { send_youon(y); }
 
 // A kana from a face, changed by the kana before it as the rules above say.
 static void send_kana(const char *k) {
@@ -250,7 +355,7 @@ static void send_kana(const char *k) {
             return;
         }
         if (is_uo(k)) {
-            send(k[0] == 'u' ? "xyuu" : "xyou", NULL);
+            send_youon(k);
             return;
         }
     }
@@ -311,6 +416,8 @@ static void dispatch(uint8_t k) {
             if (k == P_Q) {
                 // Q is Esc, which is no kana and counts no key.
                 ng_tap_esc();
+                ltu     = false;
+                pend_i  = NULL;
                 strokes = 0;
                 last    = NULL;
                 return;
@@ -637,6 +744,7 @@ static const char *kana_after(prefix_t p, uint8_t k) {
         case PRE_K: return is_left(k) != (p == PRE_D) ? b : NULL;
         case PRE_DD:
         case PRE_KK: return b;
+        case PRE_P: return half_voiced(f) ? half_voiced(f) : half_voiced(b) ? half_voiced(b) : NULL;
         default: return NULL;
     }
 }
@@ -654,11 +762,12 @@ static bool youon_waits(uint8_t k) {
 // waits for や, ゆ, よ, う or お typed just after it: then it gives that kana
 // with no D or K, as H and Z together for ひゃ.
 static bool i_back_waits(uint8_t k) {
-    if (!ng_youon_gap_ms || prefix != PRE_NONE || is_prefix(k)) return false;
+    if (!ng_youon_gap_ms || is_prefix(k)) return false;
+    if (prefix == PRE_LL || prefix == PRE_PC || prefix == PRE_TOKU) return false;
     for (uint8_t i = 0; i < qlen && queue[i] != k; i++) {
-        if (is_prefix(queue[i])) return false;
+        if (is_prefix(queue[i])) return is_i_row(front_face[k]) || is_i_row(back_face[k]);
     }
-    return !is_i_row(front_face[k]) && is_i_row(back_face[k]);
+    return is_i_row(kana_after(prefix, k));
 }
 
 static bool chord_waits(uint8_t k) { return youon_waits(k) || i_back_waits(k); }
@@ -708,8 +817,11 @@ static void run_queue(uint8_t pos) {
             uint8_t a = queue[0], b = queue[1];
             queue_drop(0);
             queue_drop(0);
+            capture = true;
             step_i_row(pair == 1 ? b : a);
+            capture = false;
             step(pair == 1 ? a : b);
+            flush_pend();
             if (a == pos || b == pos) return;
             continue;
         }
@@ -748,7 +860,7 @@ void sq_press(uint8_t pos, uint16_t time) {
     // A key that is no prefix and no tap-hold key is decided as it goes
     // down, with the keys before it, unless a tap-hold key may make it a
     // shortcut or P waits for a gairaion chord.
-    if (!grp && !is_prefix(pos) && !tap_hold_pending() && !chord_pending() && !chord_waits(pos)) run_queue(pos);
+    if (!grp && !is_prefix(pos) && !tap_hold_pending() && !chord_pending() && (!chord_waits(pos) || youon_pair())) run_queue(pos);
 }
 
 void sq_tick(uint16_t time) {
@@ -810,6 +922,8 @@ void sq_flush(uint16_t time) {
     sent_in_call = false;
     if (grp) close_group(qlen);
     run_queue(NG_KEYS);
+    flush_pend();
+    flush_ltu();
     prefix = PRE_NONE;
     drop_strokes(0);
     last = NULL;
@@ -820,6 +934,8 @@ bool sq_drop_prefix(uint16_t time) {
     sent_in_call = false;
     grp          = false;
     run_queue(NG_KEYS);
+    flush_pend();
+    flush_ltu();
     bool had = prefix != PRE_NONE;
     prefix   = PRE_NONE;
     // Del is not sent when it drops a prefix, so it counts with the next kana.
@@ -869,6 +985,9 @@ void sq_reset(void) {
     bracket_prefix = 0;
     small_back     = false;
     grp            = false;
+    ltu            = false;
+    pend_i         = NULL;
+    capture        = false;
 }
 
 char sq_take_bracket_prefix(void) {
