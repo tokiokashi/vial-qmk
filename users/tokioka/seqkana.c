@@ -59,14 +59,14 @@ enum {
 // The faces in romaji. D, K, L and P are prefix keys and have no front face,
 // and Q is Esc.
 static const char *const front_face[NG_KEYS] = {
-    NULL, "ko", "no", "ni", ",",  ".",  "u",  "si", "ri", NULL,
-    "to", "i",  NULL, "ka", "o",  "-",  "nn", NULL, NULL, "na",
+    NULL, "ko", "no", "o",  ",",  ".",  "u",  "si", "ri", NULL,
+    "to", "i",  NULL, "ka", "-",  "na", "nn", NULL, NULL, "ni",
     "ya", "ku", "yo", "ta", "yu", "tu", "te", "su", "ru", "ki",
 };
 static const char *const back_face[NG_KEYS] = {
-    NULL, "mi", "se", "ho", "!",  "?",  "wa", "ro", "ti", NULL,
+    NULL, "mi", "ho", "se", "!",  "?",  "wa", "ro", "ti", NULL,
     "mu", "hu", "ha", "mo", "he", "hi", "sa", "ke", "ra", "so",
-    "nu", "e",  "re", "a",  "/",  "ltu", "ma", "wo", "me", "ne",
+    "ne", "e",  "re", "a",  "/",  "ltu", "ma", "wo", "me", "nu",
 };
 
 typedef struct {
