@@ -23,9 +23,9 @@
 //   the leaders, and [ or ] from another layer z[ or z]. L and then P makes
 //   [ and ] s[ and s]. The back faces of T, Y and B are !, ? and ・, and D
 //   and then N gives っ alone.
-// - や, ゆ and よ right after a kana of the i row are small, and う and お
-//   are ゅう and ょう. L before them gives the other one. Typed more than
-//   ng_youon_gap_ms after the kana of the i row, they stay as they are.
+// - や, ゆ and よ pressed within ng_youon_gap_ms of a kana of the i row, before
+//   or after it, are small, and う and お are ゅう and ょう. L before them keeps
+//   them as they are.
 // - L twice and then a key gives the small form of whichever face of the key
 //   has one, the front first, as ぅ for U and ヶ for K. D in between gives
 //   the back face's, as ゎ for L, L, D and U.
@@ -183,29 +183,27 @@ static const char *find_pair(const pair_t *t, size_t n, const char *k) {
 static const char *voiced(const char *k) { return find_pair(dakuten, sizeof(dakuten) / sizeof(dakuten[0]), k); }
 static const char *half_voiced(const char *k) { return find_pair(handakuten, sizeof(handakuten) / sizeof(handakuten[0]), k); }
 
-// Between words, as in a typing game, the next word may begin with や or お.
-// A kana sent more than ng_youon_gap_ms before is taken as the end of a word.
-uint16_t        ng_youon_gap_ms = 500;
+// や, ゆ, よ, う and お are small only when their key goes down within
+// ng_youon_gap_ms of the key of the kana of the i row, before or after it,
+// like a chord. Times are those of the key presses.
+uint16_t        ng_youon_gap_ms = 70;
 static uint16_t now, last_at;
 
-static bool after_i_row(void) {
-    if (!last) return false;
-    if (ng_youon_gap_ms && (uint16_t)(now - last_at) > ng_youon_gap_ms) return false;
-    for (size_t i = 0; i < sizeof(i_row) / sizeof(i_row[0]); i++) {
-        if (!strcmp(i_row[i], last)) return true;
+static bool is_i_row(const char *k) {
+    for (size_t i = 0; k && i < sizeof(i_row) / sizeof(i_row[0]); i++) {
+        if (!strcmp(i_row[i], k)) return true;
     }
     return false;
 }
 
+static bool after_i_row(void) {
+    if (!ng_youon_gap_ms || !is_i_row(last)) return false;
+    int16_t d = (int16_t)(uint16_t)(now - last_at);
+    return (uint16_t)(d < 0 ? -d : d) <= ng_youon_gap_ms;
+}
+
 static bool is_y(const char *k) { return k && k[0] == 'y'; }
 static bool is_uo(const char *k) { return k && (!strcmp(k, "u") || !strcmp(k, "o")); }
-
-// にや, みや, りや and によ stay large after the i row; L makes them small.
-static bool youon_exception(const char *y) {
-    if (!last) return false;
-    if (!strcmp(y, "ya")) return !strcmp(last, "ni") || !strcmp(last, "mi") || !strcmp(last, "ri");
-    return !strcmp(y, "yo") && !strcmp(last, "ni");
-}
 
 // The romaji goes out in as many parts as the keys typed for it and those
 // carried over: one letter each, and the rest with the last part.
@@ -245,11 +243,7 @@ static void send_kana(const char *k) {
     if (!k) return;
     if (after_i_row()) {
         if (is_y(k)) {
-            if (youon_exception(k)) {
-                send(k, k);
-            } else {
-                send_small_y(k);
-            }
+            send_small_y(k);
             return;
         }
         if (is_uo(k)) {
@@ -291,6 +285,7 @@ static void drop_strokes(uint8_t extra) {
 }
 
 static void step(uint8_t k) {
+    now = keys[k].t_down;
     strokes++;
     bracket_prefix = 0;
     dispatch(k);
@@ -389,11 +384,7 @@ static void dispatch(uint8_t k) {
             if (after_i_row()) {
                 const char *y = is_y(f) ? f : is_y(b) ? b : NULL;
                 if (y) {
-                    if (youon_exception(y)) {
-                        send_small_y(y);
-                    } else {
-                        send(y, y);
-                    }
+                    send(y, y);
                     return;
                 }
                 const char *uo = is_uo(f) ? f : is_uo(b) ? b : NULL;
@@ -627,6 +618,39 @@ static bool cluster_pair(uint8_t a, uint8_t b) {
     return (uint16_t)(keys[b].t_down - keys[a].t_down) <= ng_mark_gap_ms;
 }
 
+// Keys whose front face is や, ゆ, よ, う or お.
+static bool is_youon_key(uint8_t k) {
+    const char *f = front_face[k];
+    return is_y(f) || is_uo(f);
+}
+
+// The kana key k gives after prefix p, as far as the i row goes.
+static const char *kana_after(prefix_t p, uint8_t k) {
+    const char *f = front_face[k], *b = back_face[k];
+    switch (p) {
+        case PRE_NONE: return f;
+        case PRE_L: return voiced(f) ? voiced(f) : voiced(b) ? voiced(b) : f;
+        default: return NULL;
+    }
+}
+
+// Key k of や, ゆ, よ, う or お waits for a kana of the i row typed just after
+// it: it is not small already, and nothing before it changes it.
+static bool youon_waits(uint8_t k) {
+    if (!ng_youon_gap_ms || !is_youon_key(k)) return false;
+    if (prefix != PRE_NONE && prefix != PRE_L) return false;
+    if (is_i_row(last) && (uint16_t)(keys[k].t_down - last_at) <= ng_youon_gap_ms) return false;
+    return true;
+}
+
+static bool youon_swap(void) {
+    if (qlen < 2) return false;
+    uint8_t a = queue[0], b = queue[1];
+    if (!youon_waits(a) || is_prefix(b)) return false;
+    if ((uint16_t)(keys[b].t_down - keys[a].t_down) > ng_youon_gap_ms) return false;
+    return is_i_row(kana_after(prefix, b));
+}
+
 // Decide the queue up to and including pos, or all of it when pos is NG_KEYS.
 static void run_queue(uint8_t pos) {
     while (qlen) {
@@ -644,6 +668,17 @@ static void run_queue(uint8_t pos) {
             queue_drop(0);
             queue_drop(0);
             strokes += 2;
+            if (a == pos || b == pos) return;
+            continue;
+        }
+        if (youon_swap()) {
+            // The kana of the i row was pressed just after や, ゆ, よ, う or
+            // お: it goes first.
+            uint8_t a = queue[0], b = queue[1];
+            queue_drop(0);
+            queue_drop(0);
+            step(b);
+            step(a);
             if (a == pos || b == pos) return;
             continue;
         }
@@ -666,7 +701,6 @@ static bool tap_hold_pending(void) {
 }
 
 void sq_press(uint8_t pos, uint16_t time) {
-    now = time;
     if (pos >= NG_KEYS) return;
     if (keys[pos].live) {
         int8_t i = queue_index(pos);
@@ -683,7 +717,7 @@ void sq_press(uint8_t pos, uint16_t time) {
     // A key that is no prefix and no tap-hold key is decided as it goes
     // down, with the keys before it, unless a tap-hold key may make it a
     // shortcut or P waits for a gairaion chord.
-    if (!grp && !is_prefix(pos) && !tap_hold_pending() && !chord_pending()) run_queue(pos);
+    if (!grp && !is_prefix(pos) && !tap_hold_pending() && !chord_pending() && !youon_waits(pos)) run_queue(pos);
 }
 
 void sq_tick(uint16_t time) {
@@ -698,13 +732,26 @@ void sq_tick(uint16_t time) {
             drop_strokes(0);
         }
     }
+    // や, ゆ, よ, う or お left waiting with no kana of the i row after it.
+    if (qlen && !grp && !chord_pending()) {
+        uint8_t y = queue[qlen - 1];
+        if (keys[y].live && youon_waits(y) && (uint16_t)(time - keys[y].t_down) > ng_youon_gap_ms) {
+            bool hold = false;
+            for (uint8_t p = 0; p < NG_KEYS; p++) {
+                if (((keys[p].down && !keys[p].used) || (keys[p].live && p != y)) && ng_is_tap_hold(p)) hold = true;
+            }
+            if (!hold) {
+                sent_in_call = false;
+                run_queue(y);
+            }
+        }
+    }
     if (!grp || (uint16_t)(time - grp_since) <= ng_mark_gap_ms) return;
     sent_in_call = false;
     close_group(qlen);
 }
 
 void sq_release(uint8_t pos, uint16_t time) {
-    now = time;
     last_event = time;
     if (pos >= NG_KEYS) return;
     keys[pos].down = false;
@@ -724,7 +771,7 @@ void sq_release(uint8_t pos, uint16_t time) {
         if (held && vowel) return;
         close_group(qlen);
     }
-    if (keys[pos].live) run_queue(pos);
+    if (keys[pos].live && !(queue[qlen - 1] == pos && youon_waits(pos) && (uint16_t)(time - keys[pos].t_down) <= ng_youon_gap_ms)) run_queue(pos);
 }
 
 void sq_flush(uint16_t time) {
