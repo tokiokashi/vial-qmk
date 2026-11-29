@@ -24,8 +24,9 @@
 //   [ and ] s[ and s]. The back faces of T, Y and B are !, ? and ・, and D
 //   and then N gives っ alone.
 // - や, ゆ and よ pressed within ng_youon_gap_ms of a kana of the i row, before
-//   or after it, are small, and う and お are ゅう and ょう. L before them keeps
-//   them as they are.
+//   or after it, are small, and う and お are ゅう and ょう. A prefix before
+//   the two keys goes to the kana of the i row, as D, then Z and H together,
+//   for ひゃ. L before them keeps them as they are.
 // - L twice and then a key gives the small form of whichever face of the key
 //   has one, the front first, as ぅ for U and ヶ for K. D in between gives
 //   the back face's, as ゎ for L, L, D and U.
@@ -630,6 +631,10 @@ static const char *kana_after(prefix_t p, uint8_t k) {
     switch (p) {
         case PRE_NONE: return f;
         case PRE_L: return voiced(f) ? voiced(f) : voiced(b) ? voiced(b) : f;
+        case PRE_D:
+        case PRE_K: return is_left(k) != (p == PRE_D) ? b : NULL;
+        case PRE_DD:
+        case PRE_KK: return b;
         default: return NULL;
     }
 }
@@ -638,7 +643,7 @@ static const char *kana_after(prefix_t p, uint8_t k) {
 // it: it is not small already, and nothing before it changes it.
 static bool youon_waits(uint8_t k) {
     if (!ng_youon_gap_ms || !is_youon_key(k)) return false;
-    if (prefix != PRE_NONE && prefix != PRE_L) return false;
+    if (prefix == PRE_LL || prefix == PRE_P || prefix == PRE_PC || prefix == PRE_TOKU) return false;
     if (is_i_row(last) && (uint16_t)(keys[k].t_down - last_at) <= ng_youon_gap_ms) return false;
     return true;
 }

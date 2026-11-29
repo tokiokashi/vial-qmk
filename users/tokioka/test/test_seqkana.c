@@ -109,6 +109,10 @@ int main(){
   run("kyuu reversed","+u +/ -u -/","ki ~ xyuu ");
   run("gya reversed","l +z +/ -z -/","g ~ i ~ xya ");
   run("ya then ki","z @100 /","ya ki ");
+  run("hya reversed","d +z +h -z -h","h ~ i ~ xya ");
+  run("hya","d +h +z -h -z","h ~ i xya ");
+  run("myo reversed","k +c +w -c -w","m ~ i ~ xyo ");
+  run("ltu ya after D","d @100 z","ltu ~ ya ");
   run("u by tick","u @100 | /","u | ki ");
   run("yo si apart","c @100 i","yo si ");
   run("ya alone","z","ya ");
