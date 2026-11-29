@@ -36,6 +36,7 @@ static void run(const char *name,const char *sc,const char *want){
 int main(){
   ng_sequential=true;
   ng_stroke_gap_ms=15;
+  ng_youon_gap_ms=70; /* the keys of the scripts go down 60 ms apart */
   run("ko","w","ko ");
   run("prefix kept","k @900 w","m ~ i ");
   run("prefix timeout","k @1100 w","k ~ o ");

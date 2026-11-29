@@ -187,7 +187,7 @@ static const char *half_voiced(const char *k) { return find_pair(handakuten, siz
 // や, ゆ, よ, う and お are small only when their key goes down within
 // ng_youon_gap_ms of the key of the kana of the i row, before or after it,
 // like a chord. Times are those of the key presses.
-uint16_t        ng_youon_gap_ms = 70;
+uint16_t        ng_youon_gap_ms = 50;
 static uint16_t now, last_at;
 
 static bool is_i_row(const char *k) {
