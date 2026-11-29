@@ -17,13 +17,17 @@
 //   but H and U pressed within ng_mark_gap_ms are k and w even when let go
 //   before the vowel, as are any two keys of a cluster.
 //   Consonants and then a key that spells no gairaion give nothing, and the
-//   key is taken as usual.
+//   key is taken as usual. The letter l spells the small kana as the IME
+//   does, as P, W and D for ぁ and P, W, H and D for ヵ.
 // - D and then P is the toku key: then H, J, K or L gives an arrow, T and Y
 //   the leaders, and [ or ] from another layer z[ or z]. L and then P makes
 //   [ and ] s[ and s]. The back faces of T, Y and B are !, ? and ・, and D
 //   and then N gives っ alone.
 // - や, ゆ and よ right after a kana of the i row are small, and う and お
 //   are ゅう and ょう. L before them gives the other one.
+// - L twice and then a key gives the small form of whichever face of the key
+//   has one, the front first, as ぅ for U and ヶ for K. D in between gives
+//   the back face's, as ゎ for L, L, D and U.
 // - Q is Esc.
 // - Del right after a prefix key drops the prefix, and so does a pause of
 //   ng_prefix_timeout_ms with no key down. The pause also drops the [ and ]
@@ -93,6 +97,7 @@ static bool is_vowel(char c) { return c == 'a' || c == 'i' || c == 'u' || c == '
 static const char *const clusters[][2] = {
     {"ht", "th"}, {"dh", "dh"}, {"st", "ts"}, {"hw", "wh"}, {"kw", "kw"}, {"gw", "gw"}, {"sw", "sw"},
     {"wz", "zw"}, {"ch", "ch"}, {"hs", "sh"}, {"tw", "tw"}, {"dw", "dw"}, {"fy", "fy"}, {"vy", "vy"},
+    {"kl", "lk"}, {"lw", "lw"}, {"lt", "lt"}, {"ly", "ly"},
 };
 
 // Gairaion with no y before the vowel. Any one consonant, y and a vowel, as
@@ -109,12 +114,14 @@ static const char *const gairai[] = {
     "fa",  "fi",  "fe",  "fo",  "va",  "vi",  "vu",  "ve",  "vo",  "thi", "thu", "dhi", "dhu",
     "twu", "dwu", "wi",  "we",  "who", "tsa", "tsi", "tse", "tso", "che", "she", "je",  "ja",
     "ju",  "jo",  "ye",  "qa",  "qi",  "qe",  "qo",  "kwa", "gwa", "swi", "zwi", "fyu", "vyu",
+    // The small kana, spelt as the IME spells them.
+    "la",  "li",  "lu",  "le",  "lo",  "lka", "lke", "lwa", "ltu", "lya", "lyu", "lyo",
 };
 
 // The kana of the i row, after which や, ゆ, よ, う and お change.
 static const char *const i_row[] = {"ki", "si", "ti", "ni", "hi", "mi", "ri", "gi", "zi", "di", "bi", "pi"};
 
-typedef enum { PRE_NONE, PRE_D, PRE_K, PRE_DD, PRE_KK, PRE_L, PRE_P, PRE_PC, PRE_TOKU } prefix_t;
+typedef enum { PRE_NONE, PRE_D, PRE_K, PRE_DD, PRE_KK, PRE_L, PRE_LL, PRE_P, PRE_PC, PRE_TOKU } prefix_t;
 
 // The consonants typed one by one after P, while prefix is PRE_PC.
 static char    pcons[3];
@@ -245,6 +252,24 @@ static void send_kana(const char *k) {
     send(k, k);
 }
 
+// The kana with a small form, which l before them spells.
+static bool has_small(const char *k) {
+    static const char *const small[] = {"a", "i", "u", "e", "o", "ka", "ke", "wa", "tu", "ya", "yu", "yo"};
+    for (size_t i = 0; k && i < sizeof(small) / sizeof(small[0]); i++) {
+        if (!strcmp(small[i], k)) return true;
+    }
+    return false;
+}
+
+static void send_small(const char *k) {
+    char r[4] = "l";
+    strcat(r, k);
+    send(r, NULL);
+}
+
+// L twice and then D: the back face is made small.
+static bool small_back;
+
 static bool is_prefix(uint8_t p) { return p == P_D || p == P_K || p == P_L || p == P_P; }
 
 static void dispatch(uint8_t k);
@@ -267,8 +292,10 @@ static void step(uint8_t k) {
 }
 
 static void dispatch(uint8_t k) {
-    prefix_t p = prefix;
-    prefix     = PRE_NONE;
+    prefix_t p  = prefix;
+    bool     sb = small_back;
+    prefix      = PRE_NONE;
+    small_back  = false;
     switch (p) {
         case PRE_NONE:
             if (is_prefix(k)) {
@@ -301,7 +328,26 @@ static void dispatch(uint8_t k) {
                 bracket_prefix = 'z';
                 return;
             }
-            send_kana(back_face[k]);
+            if (sb && has_small(back_face[k])) {
+                send_small(back_face[k]);
+            } else {
+                send_kana(back_face[k]);
+            }
+            return;
+        }
+        case PRE_LL: {
+            // The small form of whichever face of the key has one, the
+            // front first, as ヶ for K. D and then a key gives the back
+            // face's, for ゎ on the back of U.
+            const char *f = front_face[k], *b = back_face[k];
+            if (k == P_D) {
+                prefix     = PRE_D;
+                small_back = true;
+            } else if (has_small(f) || has_small(b)) {
+                send_small(has_small(f) ? f : b);
+            } else {
+                dispatch(k);
+            }
             return;
         }
         case PRE_TOKU: {
@@ -326,6 +372,10 @@ static void dispatch(uint8_t k) {
             const char *f = front_face[k], *b = back_face[k];
             if (k == P_P) {
                 bracket_prefix = 's';
+                return;
+            }
+            if (k == P_L) {
+                prefix = PRE_LL;
                 return;
             }
             if (after_i_row()) {
@@ -635,6 +685,7 @@ void sq_tick(uint16_t time) {
             prefix         = PRE_NONE;
             npcons         = 0;
             bracket_prefix = 0;
+            small_back     = false;
             drop_strokes(0);
         }
     }
@@ -728,6 +779,7 @@ void sq_reset(void) {
     carry   = 0;
     last    = NULL;
     bracket_prefix = 0;
+    small_back     = false;
     grp            = false;
 }
 
