@@ -110,6 +110,15 @@ int main(){
   run("kyuu reversed","+u +/ -u -/","ki ~ xyuu ");
   run("gya reversed","l +z +/ -z -/","g ~ i ~ xya ");
   run("ya then ki","z @100 /","ya ki ");
+  run("hya no prefix","+h +z -h -z","hi ~ xya ");
+  run("hya reversed no prefix","+z +h -z -h","hi ~ xya ");
+  run("mya no prefix","+w +z -w -z","mi ~ xya ");
+  run("tya no prefix","+. +z -. -z","ti ~ xya ");
+  run("bya","l +h +z -h -z","b ~ i xya ");
+  run("dya","l +. +z -. -z","d ~ i xya ");
+  run("na alone","h @100 |","na | ");
+  run("na then ya apart","h @100 z","na ya ");
+  run("me on O","do","m ~ e ");
   run("hya reversed","d +z +h -z -h","h ~ i ~ xya ");
   run("hya","d +h +z -h -z","h ~ i xya ");
   run("myo reversed","k +c +w -c -w","m ~ i ~ xyo ");
@@ -141,7 +150,7 @@ int main(){
   run("pi si fast","p +h @10 +i -h -i","p ~ i si ");
   run("dhi","p +m @10 +; @10 +s -m -; -s","d ~ h ~ i ");
   run("pitta roll","p +h +d +v -h -d -v","p ~ i ltu ~ ta ");
-  run("other key closes","p +y +d +h -y -d -h","f ~ a ~ n ~ a ");
+  run("other key closes","p +y +d +h -y -d -h","f ~ a n ~ a ");
   run("Del cancel","d!w","k ~ o ");
   run("Del carried","d!a","t ~ o ");
   run("Del no prefix","w!","ko [DEL] ");
@@ -170,7 +179,7 @@ int main(){
   run("ta","v","ta ");
   run("ltu ta","dv","ltu ~ ta ");
   run("a carried","kv f","a k ~ a ");
-  run("e a carried","kx kv ws","e a k ~ o i ");
+  run("e a carried","kx kv ws","e a k ~ o ~ i ");
   /* [ after the toku key and after L then P */
   sq_reset(); out[0]=0; ng_press(12,1); ng_release(12,2); ng_press(9,3); ng_release(9,4);
   { int c=ng_take_bracket_prefix(); printf("%s toku bracket %c\n", c=='z'?"ok":"NG", c?c:'-'); fails+=c!='z'; }

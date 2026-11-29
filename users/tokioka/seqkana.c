@@ -24,9 +24,11 @@
 //   [ and ] s[ and s]. The back faces of T, Y and B are !, ? and ・, and D
 //   and then N gives っ alone.
 // - や, ゆ and よ pressed within ng_youon_gap_ms of a kana of the i row, before
-//   or after it, are small, and う and お are ゅう and ょう. A prefix before
-//   the two keys goes to the kana of the i row, as D, then Z and H together,
-//   for ひゃ. L before them keeps them as they are.
+//   or after it, are small, and う and お are ゅう and ょう. Each key has at
+//   most one kana of the i row, so a key with it on the back face gives it
+//   in the chord with no D or K, as H and Z together for ひゃ. A prefix
+//   before the two keys goes to the kana of the i row, as L, then H and Z,
+//   for びゃ. L before them keeps them as they are.
 // - L twice and then a key gives the small form of whichever face of the key
 //   has one, the front first, as ぅ for U and ヶ for K. D in between gives
 //   the back face's, as ゎ for L, L, D and U.
@@ -64,9 +66,9 @@ static const char *const front_face[NG_KEYS] = {
     "ya", "ku", "yo", "ta", "yu", "tu", "te", "su", "ru", "ki",
 };
 static const char *const back_face[NG_KEYS] = {
-    NULL, "mi", "ho", "se", "!",  "?",  "wa", "ro", "ti", NULL,
+    NULL, "mi", "ho", "se", "!",  "?",  "wa", "ro", "me", NULL,
     "mu", "hu", "ha", "mo", "he", "hi", "sa", "ke", "ra", "so",
-    "ne", "e",  "re", "a",  "/",  "ltu", "ma", "wo", "me", "nu",
+    "ne", "e",  "re", "a",  "/",  "ltu", "ma", "wo", "ti", "nu",
 };
 
 typedef struct {
@@ -629,7 +631,7 @@ static bool is_youon_key(uint8_t k) {
 static const char *kana_after(prefix_t p, uint8_t k) {
     const char *f = front_face[k], *b = back_face[k];
     switch (p) {
-        case PRE_NONE: return f;
+        case PRE_NONE: return is_i_row(f) ? f : is_i_row(b) ? b : f;
         case PRE_L: return voiced(f) ? voiced(f) : voiced(b) ? voiced(b) : f;
         case PRE_D:
         case PRE_K: return is_left(k) != (p == PRE_D) ? b : NULL;
@@ -648,12 +650,36 @@ static bool youon_waits(uint8_t k) {
     return true;
 }
 
-static bool youon_swap(void) {
-    if (qlen < 2) return false;
+// A key with the kana of the i row only on its back face, with no prefix,
+// waits for や, ゆ, よ, う or お typed just after it: then it gives that kana
+// with no D or K, as H and Z together for ひゃ.
+static bool i_back_waits(uint8_t k) {
+    if (!ng_youon_gap_ms || prefix != PRE_NONE || is_prefix(k)) return false;
+    for (uint8_t i = 0; i < qlen && queue[i] != k; i++) {
+        if (is_prefix(queue[i])) return false;
+    }
+    return !is_i_row(front_face[k]) && is_i_row(back_face[k]);
+}
+
+static bool chord_waits(uint8_t k) { return youon_waits(k) || i_back_waits(k); }
+
+static bool within_gap(uint8_t a, uint8_t b) { return (uint16_t)(keys[b].t_down - keys[a].t_down) <= ng_youon_gap_ms; }
+
+// The kana of the i row of key k, from its back face when only that is one.
+static void step_i_row(uint8_t k) {
+    if (prefix == PRE_NONE && !is_i_row(front_face[k]) && is_i_row(back_face[k])) prefix = is_left(k) ? PRE_K : PRE_D;
+    step(k);
+}
+
+// The first two keys in the queue are a youon chord: 1 when や, ゆ, よ, う or
+// お went down first, 2 when the kana of the i row did, else 0.
+static uint8_t youon_pair(void) {
+    if (qlen < 2) return 0;
     uint8_t a = queue[0], b = queue[1];
-    if (!youon_waits(a) || is_prefix(b)) return false;
-    if ((uint16_t)(keys[b].t_down - keys[a].t_down) > ng_youon_gap_ms) return false;
-    return is_i_row(kana_after(prefix, b));
+    if (!within_gap(a, b)) return 0;
+    if (youon_waits(a) && !is_prefix(b) && is_i_row(kana_after(prefix, b))) return 1;
+    if (i_back_waits(a) && is_youon_key(b)) return 2;
+    return 0;
 }
 
 // Decide the queue up to and including pos, or all of it when pos is NG_KEYS.
@@ -676,14 +702,14 @@ static void run_queue(uint8_t pos) {
             if (a == pos || b == pos) return;
             continue;
         }
-        if (youon_swap()) {
-            // The kana of the i row was pressed just after や, ゆ, よ, う or
-            // お: it goes first.
+        uint8_t pair = youon_pair();
+        if (pair) {
+            // The kana of the i row goes first, then や, ゆ, よ, う or お.
             uint8_t a = queue[0], b = queue[1];
             queue_drop(0);
             queue_drop(0);
-            step(b);
-            step(a);
+            step_i_row(pair == 1 ? b : a);
+            step(pair == 1 ? a : b);
             if (a == pos || b == pos) return;
             continue;
         }
@@ -722,7 +748,7 @@ void sq_press(uint8_t pos, uint16_t time) {
     // A key that is no prefix and no tap-hold key is decided as it goes
     // down, with the keys before it, unless a tap-hold key may make it a
     // shortcut or P waits for a gairaion chord.
-    if (!grp && !is_prefix(pos) && !tap_hold_pending() && !chord_pending() && !youon_waits(pos)) run_queue(pos);
+    if (!grp && !is_prefix(pos) && !tap_hold_pending() && !chord_pending() && !chord_waits(pos)) run_queue(pos);
 }
 
 void sq_tick(uint16_t time) {
@@ -740,7 +766,7 @@ void sq_tick(uint16_t time) {
     // や, ゆ, よ, う or お left waiting with no kana of the i row after it.
     if (qlen && !grp && !chord_pending()) {
         uint8_t y = queue[qlen - 1];
-        if (keys[y].live && youon_waits(y) && (uint16_t)(time - keys[y].t_down) > ng_youon_gap_ms) {
+        if (keys[y].live && chord_waits(y) && (uint16_t)(time - keys[y].t_down) > ng_youon_gap_ms) {
             bool hold = false;
             for (uint8_t p = 0; p < NG_KEYS; p++) {
                 if (((keys[p].down && !keys[p].used) || (keys[p].live && p != y)) && ng_is_tap_hold(p)) hold = true;
@@ -776,7 +802,7 @@ void sq_release(uint8_t pos, uint16_t time) {
         if (held && vowel) return;
         close_group(qlen);
     }
-    if (keys[pos].live && !(queue[qlen - 1] == pos && youon_waits(pos) && (uint16_t)(time - keys[pos].t_down) <= ng_youon_gap_ms)) run_queue(pos);
+    if (keys[pos].live && !(queue[qlen - 1] == pos && chord_waits(pos) && (uint16_t)(time - keys[pos].t_down) <= ng_youon_gap_ms)) run_queue(pos);
 }
 
 void sq_flush(uint16_t time) {
