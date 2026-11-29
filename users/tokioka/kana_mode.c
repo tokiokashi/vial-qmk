@@ -357,9 +357,12 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
     uint16_t time    = record->event.time;
     bool     pressed = record->event.pressed;
 
-    // ! and ? of Tsukuyomi follow the combo term set in Vial.
+    // The gairaion chord of Tsukuyomi follows the combo term set in Vial, and
+    // the pause that ends a word before や, ゆ, よ, う and お follows the Auto
+    // Shift timeout, as Auto Shift is not used.
 #ifdef QMK_SETTINGS
-    ng_mark_gap_ms = QS.combo_term;
+    ng_mark_gap_ms  = QS.combo_term;
+    ng_youon_gap_ms = QS.auto_shift_timeout;
 #elif defined(COMBO_TERM)
     ng_mark_gap_ms = COMBO_TERM;
 #endif
