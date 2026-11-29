@@ -26,7 +26,9 @@
 // - や, ゆ and よ pressed within ng_youon_gap_ms of a kana of the i row, before
 //   or after it, are small, and う and お are ゅう and ょう. Each key has at
 //   most one kana of the i row, so a key with it on the back face gives it
-//   in the chord with no D or K, as H and Z together for ひゃ. A prefix
+//   in the chord with no D or K, as H and Z together for ひゃ, when the two
+//   keys are held together for ng_overlap_pct of the press of the second, so
+//   that な and お rolled stay なお. A prefix
 //   before the two keys goes to the kana of the i row, as L, then H and Z,
 //   for びゃ. L before them keeps them as they are.
 // - L twice and then a key gives the small form of whichever face of the key
@@ -151,6 +153,7 @@ static const char *toku_romaji(uint8_t p) {
 
 typedef struct {
     uint16_t t_down;
+    uint16_t t_up;
     bool     down;
     bool     live; // in the queue, not decided yet
     bool     used; // still down, but spent on a gairaion, so no modifier
@@ -682,6 +685,33 @@ static uint8_t youon_pair(void) {
     return 0;
 }
 
+// A chord with the kana of the i row from a back face with no prefix, as H
+// and Z for ひゃ, could also be a roll of the front face, as な and お. It is
+// a chord only when the keys are held together for ng_overlap_pct of the
+// press of the second key, so it waits for the releases.
+static bool needs_overlap(uint8_t pair) {
+    uint8_t i_key = pair == 1 ? queue[1] : queue[0];
+    return prefix == PRE_NONE && !is_i_row(front_face[i_key]);
+}
+
+enum { OV_WAIT, OV_CHORD, OV_ROLL };
+
+static uint8_t overlap_of(uint8_t a, uint8_t b, bool force) {
+    const sqkey_t *f = &keys[a], *s = &keys[b];
+    if (!f->down && (int16_t)(f->t_up - s->t_down) <= 0) return OV_ROLL;
+    if (!s->down && (f->down || (int16_t)(f->t_up - s->t_up) >= 0)) return OV_CHORD;
+    if (s->down && !force) return OV_WAIT;
+    if (f->down) return OV_CHORD;
+    uint16_t ov = f->t_up - s->t_down, d2 = (s->down ? last_event : s->t_up) - s->t_down;
+    return (uint32_t)ov * 100 >= (uint32_t)ng_overlap_pct * d2 ? OV_CHORD : OV_ROLL;
+}
+
+// The youon chord at the head of the queue cannot be decided yet.
+static bool youon_undecided(bool force) {
+    uint8_t pair = youon_pair();
+    return pair && needs_overlap(pair) && overlap_of(queue[0], queue[1], force) == OV_WAIT;
+}
+
 // Decide the queue up to and including pos, or all of it when pos is NG_KEYS.
 static void run_queue(uint8_t pos) {
     while (qlen) {
@@ -703,6 +733,11 @@ static void run_queue(uint8_t pos) {
             continue;
         }
         uint8_t pair = youon_pair();
+        if (pair && needs_overlap(pair)) {
+            uint8_t st = overlap_of(queue[0], queue[1], pos != queue[0] && pos != queue[1]);
+            if (st == OV_WAIT) return;
+            if (st == OV_ROLL) pair = 0;
+        }
         if (pair) {
             // The kana of the i row goes first, then や, ゆ, よ, う or お.
             uint8_t a = queue[0], b = queue[1];
@@ -764,7 +799,7 @@ void sq_tick(uint16_t time) {
         }
     }
     // や, ゆ, よ, う or お left waiting with no kana of the i row after it.
-    if (qlen && !grp && !chord_pending()) {
+    if (qlen && !grp && !chord_pending() && !youon_undecided(false)) {
         uint8_t y = queue[qlen - 1];
         if (keys[y].live && chord_waits(y) && (uint16_t)(time - keys[y].t_down) > ng_youon_gap_ms) {
             bool hold = false;
@@ -787,6 +822,7 @@ void sq_release(uint8_t pos, uint16_t time) {
     if (pos >= NG_KEYS) return;
     keys[pos].down = false;
     keys[pos].used = false;
+    keys[pos].t_up = time;
     sent_in_call   = false;
     if (grp) {
         // A consonant key let go after the vowel leaves the gairaion open.
@@ -802,7 +838,7 @@ void sq_release(uint8_t pos, uint16_t time) {
         if (held && vowel) return;
         close_group(qlen);
     }
-    if (keys[pos].live && !(queue[qlen - 1] == pos && chord_waits(pos) && (uint16_t)(time - keys[pos].t_down) <= ng_youon_gap_ms)) run_queue(pos);
+    if (keys[pos].live && !(qlen == 1 && chord_waits(pos) && (uint16_t)(time - keys[pos].t_down) <= ng_youon_gap_ms)) run_queue(pos);
 }
 
 void sq_flush(uint16_t time) {
