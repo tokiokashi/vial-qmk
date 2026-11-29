@@ -24,7 +24,8 @@
 //   [ and ] s[ and s]. The back faces of T, Y and B are !, ? and ・, and D
 //   and then N gives っ alone.
 // - や, ゆ and よ right after a kana of the i row are small, and う and お
-//   are ゅう and ょう. L before them gives the other one.
+//   are ゅう and ょう. L before them gives the other one. Typed more than
+//   ng_youon_gap_ms after the kana of the i row, they stay as they are.
 // - L twice and then a key gives the small form of whichever face of the key
 //   has one, the front first, as ぅ for U and ヶ for K. D in between gives
 //   the back face's, as ゎ for L, L, D and U.
@@ -182,8 +183,14 @@ static const char *find_pair(const pair_t *t, size_t n, const char *k) {
 static const char *voiced(const char *k) { return find_pair(dakuten, sizeof(dakuten) / sizeof(dakuten[0]), k); }
 static const char *half_voiced(const char *k) { return find_pair(handakuten, sizeof(handakuten) / sizeof(handakuten[0]), k); }
 
+// Between words, as in a typing game, the next word may begin with や or お.
+// A kana sent more than ng_youon_gap_ms before is taken as the end of a word.
+uint16_t        ng_youon_gap_ms = 500;
+static uint16_t now, last_at;
+
 static bool after_i_row(void) {
     if (!last) return false;
+    if (ng_youon_gap_ms && (uint16_t)(now - last_at) > ng_youon_gap_ms) return false;
     for (size_t i = 0; i < sizeof(i_row) / sizeof(i_row[0]); i++) {
         if (!strcmp(i_row[i], last)) return true;
     }
@@ -217,6 +224,7 @@ static void send(const char *r, const char *kana) {
     }
     strokes = 0;
     last    = kana;
+    last_at = now;
 }
 
 // っ before the kana of the key k, each with its own key: the prefix keys
@@ -658,6 +666,7 @@ static bool tap_hold_pending(void) {
 }
 
 void sq_press(uint8_t pos, uint16_t time) {
+    now = time;
     if (pos >= NG_KEYS) return;
     if (keys[pos].live) {
         int8_t i = queue_index(pos);
@@ -695,6 +704,7 @@ void sq_tick(uint16_t time) {
 }
 
 void sq_release(uint8_t pos, uint16_t time) {
+    now = time;
     last_event = time;
     if (pos >= NG_KEYS) return;
     keys[pos].down = false;

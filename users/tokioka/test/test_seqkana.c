@@ -101,6 +101,9 @@ int main(){
   run("lwa","pwud","l ~ w ~ a ");
   run("ltu","pwje","l ~ t ~ u ");
   run("lyo","pwof","l ~ y ~ o ");
+  run("kya after a pause","/ @500 z","ki ya ");
+  run("kyou after a pause","/ @500 g","ki o ");
+  run("kya in time","/ @400 z","ki xya ");
   run("kw then a","p +h +u -h -u d","k ~ w ~ a ");
   run("kwa held","p +h +u +d -h -u -d","k ~ w ~ a ");
   run("pi u slow","p +h @70 +u -h -u","p ~ i xyuu ");
