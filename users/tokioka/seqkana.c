@@ -772,10 +772,11 @@ static bool i_back_waits(uint8_t k) {
 }
 
 // F and G together turn the IME off and H and J turn it on, like the fg and
-// hj combos of TK on-choku. These keys wait up to ng_mark_gap_ms for each
+// hj combos of TK on-choku. R and T together type ! and Y and U type ?, so
+// that one hand types them. These keys wait up to ng_mark_gap_ms for each
 // other, and a pair is a chord only when held together for ng_overlap_pct of
-// the press of the second key, so that a roll as んな stays kana.
-static bool is_ime_key(uint8_t k) { return k == P_F || k == P_G || k == P_H || k == P_J; }
+// the press of the second key, so that a roll as んな or なお、 stays kana.
+static bool is_ime_key(uint8_t k) { return k == P_F || k == P_G || k == P_H || k == P_J || k == P_R || k == P_T || k == P_Y || k == P_U; }
 
 static bool ime_waits(uint8_t k) {
     if (!ng_mark_gap_ms || prefix != PRE_NONE || !is_ime_key(k)) return false;
@@ -787,13 +788,16 @@ static bool ime_waits(uint8_t k) {
 
 static bool chord_waits(uint8_t k) { return youon_waits(k) || i_back_waits(k) || ime_waits(k); }
 
-// The IME chord at the head of the queue: 1 for off, 2 for on, else 0.
+// The chord at the head of the queue: 1 for IME off, 2 for IME on, 3 for !,
+// 4 for ?, else 0.
 static uint8_t ime_pair(void) {
     if (qlen < 2 || prefix != PRE_NONE) return 0;
     uint8_t a = queue[0], b = queue[1];
     if ((uint16_t)(keys[b].t_down - keys[a].t_down) > ng_mark_gap_ms) return 0;
     if ((a == P_F && b == P_G) || (a == P_G && b == P_F)) return 1;
     if ((a == P_H && b == P_J) || (a == P_J && b == P_H)) return 2;
+    if ((a == P_R && b == P_T) || (a == P_T && b == P_R)) return 3;
+    if ((a == P_Y && b == P_U) || (a == P_U && b == P_Y)) return 4;
     return 0;
 }
 
@@ -862,10 +866,16 @@ static void run_queue(uint8_t pos) {
                 keys[b].used = keys[b].down;
                 queue_drop(0);
                 queue_drop(0);
-                flush_pend();
-                flush_ltu();
-                ng_ime(ime == 2);
-                last = NULL;
+                if (ime >= 3) {
+                    // The back faces of T and Y, as K→T and D→Y.
+                    prefix = ime == 3 ? PRE_K : PRE_D;
+                    step(ime == 3 ? P_T : P_Y);
+                } else {
+                    flush_pend();
+                    flush_ltu();
+                    ng_ime(ime == 2);
+                    last = NULL;
+                }
                 if (a == pos || b == pos) return;
                 continue;
             }
