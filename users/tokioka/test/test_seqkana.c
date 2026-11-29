@@ -115,6 +115,13 @@ int main(){
   run("ime on then kana","+h +j -j -h a","[ON] to ");
   run("nna rolled","+j @20 +h @30 -j @40 -h","nn ~ na ");
   run("nna typed","jh","nn ~ na ");
+  run("bang chord","+r +t -t -r","! ");
+  run("bang chord reversed","+t +r -r -t","! ");
+  run("question chord","+u +y -y -u","? ");
+  run("bang back","kt","! ");
+  run("nao comma rolled","h @200 +r @20 +t @30 -r @40 -t","na o ~ , ");
+  run("maru u rolled","+y @20 +u @30 -y @40 -u",". ~ u ");
+  run("ltu bang","dn +r +t -t -r","l ~ tu ~ ! ");
   run("ka alone","f","ka ");
   run("ja","l +i +z -i -z","j ~ a ");
   run("jou","l +i +r -i -r","j ~ o ~ u ");
@@ -176,7 +183,7 @@ int main(){
   run("tap-hold on release","+v | -v","| ta ");
   run("inside tap-hold","+v +f | -f -v","| ta ~ ka ");
   run("after tap-hold","v +f | -f","ta | ka ");
-  run("ni comma rolled","+; @10 +t -; -t","ni ~ , ");
+  run("ni comma rolled","+; @10 +t -; -t","ni , ");
   run("suru roll","+, @60 +. @40 -, -.","su ru ");
   run("suru apart","+, @40 -, @20 +. @40 -.","su ru ");
   run("ltu alone","dn","l ~ tu ");
