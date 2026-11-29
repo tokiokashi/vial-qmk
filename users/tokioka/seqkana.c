@@ -156,6 +156,7 @@ static const char *toku_romaji(uint8_t p) {
 
 typedef struct {
     uint16_t t_down;
+    uint16_t t_up;
     bool     down;
     bool     live; // in the queue, not decided yet
     bool     used; // still down, but spent on a gairaion, so no modifier
@@ -770,7 +771,47 @@ static bool i_back_waits(uint8_t k) {
     return is_i_row(kana_after(prefix, k));
 }
 
-static bool chord_waits(uint8_t k) { return youon_waits(k) || i_back_waits(k); }
+// F and G together turn the IME off and H and J turn it on, like the fg and
+// hj combos of TK on-choku. These keys wait up to ng_mark_gap_ms for each
+// other, and a pair is a chord only when held together for ng_overlap_pct of
+// the press of the second key, so that a roll as んな stays kana.
+static bool is_ime_key(uint8_t k) { return k == P_F || k == P_G || k == P_H || k == P_J; }
+
+static bool ime_waits(uint8_t k) {
+    if (!ng_mark_gap_ms || prefix != PRE_NONE || !is_ime_key(k)) return false;
+    for (uint8_t i = 0; i < qlen && queue[i] != k; i++) {
+        if (is_prefix(queue[i])) return false;
+    }
+    return true;
+}
+
+static bool chord_waits(uint8_t k) { return youon_waits(k) || i_back_waits(k) || ime_waits(k); }
+
+// The IME chord at the head of the queue: 1 for off, 2 for on, else 0.
+static uint8_t ime_pair(void) {
+    if (qlen < 2 || prefix != PRE_NONE) return 0;
+    uint8_t a = queue[0], b = queue[1];
+    if ((uint16_t)(keys[b].t_down - keys[a].t_down) > ng_mark_gap_ms) return 0;
+    if ((a == P_F && b == P_G) || (a == P_G && b == P_F)) return 1;
+    if ((a == P_H && b == P_J) || (a == P_J && b == P_H)) return 2;
+    return 0;
+}
+
+enum { OV_WAIT, OV_CHORD, OV_ROLL };
+
+// Whether keys a and b, b pressed second, were held together: decided when
+// b is released, or when a is released after b went down.
+static uint8_t overlap_of(uint8_t a, uint8_t b, bool force) {
+    const sqkey_t *f = &keys[a], *s = &keys[b];
+    if (!f->down && (int16_t)(f->t_up - s->t_down) <= 0) return OV_ROLL;
+    if (!s->down && (f->down || (int16_t)(f->t_up - s->t_up) >= 0)) return OV_CHORD;
+    if (s->down && !force) return OV_WAIT;
+    if (f->down) return OV_CHORD;
+    uint16_t ov = f->t_up - s->t_down, d2 = (s->down ? last_event : s->t_up) - s->t_down;
+    return (uint32_t)ov * 100 >= (uint32_t)ng_overlap_pct * d2 ? OV_CHORD : OV_ROLL;
+}
+
+static bool ime_undecided(void) { return ime_pair() && overlap_of(queue[0], queue[1], false) == OV_WAIT; }
 
 static bool within_gap(uint8_t a, uint8_t b) { return (uint16_t)(keys[b].t_down - keys[a].t_down) <= ng_youon_gap_ms; }
 
@@ -810,6 +851,24 @@ static void run_queue(uint8_t pos) {
             strokes += 2;
             if (a == pos || b == pos) return;
             continue;
+        }
+        uint8_t ime = ime_pair();
+        if (ime) {
+            uint8_t st = overlap_of(queue[0], queue[1], pos != queue[0] && pos != queue[1]);
+            if (st == OV_WAIT) return;
+            if (st == OV_CHORD) {
+                uint8_t a = queue[0], b = queue[1];
+                keys[a].used = keys[a].down;
+                keys[b].used = keys[b].down;
+                queue_drop(0);
+                queue_drop(0);
+                flush_pend();
+                flush_ltu();
+                ng_ime(ime == 2);
+                last = NULL;
+                if (a == pos || b == pos) return;
+                continue;
+            }
         }
         uint8_t pair = youon_pair();
         if (pair) {
@@ -860,7 +919,7 @@ void sq_press(uint8_t pos, uint16_t time) {
     // A key that is no prefix and no tap-hold key is decided as it goes
     // down, with the keys before it, unless a tap-hold key may make it a
     // shortcut or P waits for a gairaion chord.
-    if (!grp && !is_prefix(pos) && !tap_hold_pending() && !chord_pending() && (!chord_waits(pos) || youon_pair())) run_queue(pos);
+    if (!grp && !is_prefix(pos) && !tap_hold_pending() && !chord_pending() && (!chord_waits(pos) || youon_pair() || (ime_pair() && !ime_undecided()))) run_queue(pos);
 }
 
 void sq_tick(uint16_t time) {
@@ -876,7 +935,7 @@ void sq_tick(uint16_t time) {
         }
     }
     // や, ゆ, よ, う or お left waiting with no kana of the i row after it.
-    if (qlen && !grp && !chord_pending()) {
+    if (qlen && !grp && !chord_pending() && !ime_undecided()) {
         uint8_t y = queue[qlen - 1];
         if (keys[y].live && chord_waits(y) && (uint16_t)(time - keys[y].t_down) > ng_youon_gap_ms) {
             bool hold = false;
@@ -899,6 +958,7 @@ void sq_release(uint8_t pos, uint16_t time) {
     if (pos >= NG_KEYS) return;
     keys[pos].down = false;
     keys[pos].used = false;
+    keys[pos].t_up = time;
     sent_in_call   = false;
     if (grp) {
         // A consonant key let go after the vowel leaves the gairaion open.
@@ -914,7 +974,7 @@ void sq_release(uint8_t pos, uint16_t time) {
         if (held && vowel) return;
         close_group(qlen);
     }
-    if (keys[pos].live && !(queue[qlen - 1] == pos && chord_waits(pos) && (uint16_t)(time - keys[pos].t_down) <= ng_youon_gap_ms)) run_queue(pos);
+    if (keys[pos].live && !(qlen == 1 && chord_waits(pos) && (uint16_t)(time - keys[pos].t_down) <= ng_youon_gap_ms)) run_queue(pos);
 }
 
 void sq_flush(uint16_t time) {

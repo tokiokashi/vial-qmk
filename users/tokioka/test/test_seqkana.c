@@ -75,8 +75,8 @@ int main(){
   run("sio via L","+i +l +r -i -l -r","si o ");
   run("gyo","l/c","g ~ y ~ o ");
   run("pyo","phc","p ~ y ~ o ");
-  run("roll ka-i","+f +s -f -s","ka i ");
-  run("roll rev rel","+f +s -s -f","ka i ");
+  run("roll ka-i","+f +s -f -s","ka ~ i ");
+  run("roll rev rel","+f +s -s -f","ka ~ i ");
   run("held prefix","+d +j -j -d","s ~ a ");
   run("held same","+d +s -s -d","ltu ~ i ");
   run("fi","p +y +s -y -s","f ~ i ");
@@ -87,7 +87,7 @@ int main(){
   run("fa on tick","p +y +d @60 | -y -d","f ~ a | ");
   run("fa waits","p +y +d @40 | -d -y","| f ~ a ");
   run("fa seq","pyd","f ~ a ");
-  run("dhi then ka held d","p +m +; +s -; -s f | -m","d ~ h ~ i k ~ a | ");
+  run("dhi then ka held d","p +m +; +s -; -s f | -m","d ~ h ~ i | k ~ a ");
   run("small a","llv","l ~ a ");
   run("small u front first","llu","l ~ u ");
   run("small wa via D","lldu","l ~ w ~ a ");
@@ -110,6 +110,12 @@ int main(){
   run("kyuu reversed","+u +/ -u -/","k ~ yuu ");
   run("gya reversed","l +z +/ -z -/","g ~ y ~ a ");
   run("ya then ki","z @100 /","ya ki ");
+  run("ime off","+f +g -g -f","[OFF] ");
+  run("ime on","+j +h -h -j","[ON] ");
+  run("ime on then kana","+h +j -j -h a","[ON] to ");
+  run("nna rolled","+j @20 +h @30 -j @40 -h","nn ~ na ");
+  run("nna typed","jh","nn ~ na ");
+  run("ka alone","f","ka ");
   run("ja","l +i +z -i -z","j ~ a ");
   run("jou","l +i +r -i -r","j ~ o ~ u ");
   run("ltu alone at end","dn","l ~ tu ");
@@ -165,11 +171,11 @@ int main(){
   run("arigatou","kvolfau","a r ~ i g ~ a to u ");
   run("gozaimasu","lwljsdm,","g ~ o z ~ a i m ~ a su ");
   run("touten","t",", ");
-  run("on press","+f | -f","ka | ");
+  run("on press","+f | -f","| ka ");
   run("prefix on next press","+k +w | -k -w","| m ~ i ");
   run("tap-hold on release","+v | -v","| ta ");
   run("inside tap-hold","+v +f | -f -v","| ta ~ ka ");
-  run("after tap-hold","v +f | -f","ta ka | ");
+  run("after tap-hold","v +f | -f","ta | ka ");
   run("ni comma rolled","+; @10 +t -; -t","ni ~ , ");
   run("suru roll","+, @60 +. @40 -, -.","su ru ");
   run("suru apart","+, @40 -, @20 +. @40 -.","su ru ");
