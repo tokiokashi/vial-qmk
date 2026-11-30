@@ -37,6 +37,11 @@ static bool ime_eng;
 // typed with the other Shift then goes on with them, not as a word like Tokyo.
 static bool caps_run;
 
+// Capitals typed in a row in on-choku, as QR in QRコード. Two or more are not
+// an English word: once Shift is let go, the IME goes back to kana and the
+// on-choku chords come back, as the kana layouts do before their next kana.
+static uint8_t oc_caps;
+
 static void ime_back_to_kana(void) {
     if (!ime_eng || !ime_on) return;
     // Sent without the Shift held for ( and ), so the IME sees the plain key.
@@ -286,6 +291,10 @@ static bool inner_to_mods(uint16_t time, int8_t cur) {
 
 void housekeeping_task_user(void) {
     vm_word_task();
+    if (oc_caps >= 2 && !((get_mods() | get_oneshot_mods()) & MOD_MASK_SHIFT)) {
+        oc_caps = 0;
+        if (!naginata_on()) ime_back_to_kana();
+    }
     if (naginata_on()) ng_tick(timer_read());
     if (inner_pos < 0 || timer_elapsed(inner_time) < INNER_WAIT_MS) return;
     if (!ng_down(inner_holder)) {
@@ -470,6 +479,17 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
             // the IME is back in kana for them and for what follows.
             eng_word = false;
             ime_back_to_kana();
+        }
+    }
+
+    if (pressed && !naginata_on()) {
+        uint16_t k = keycode;
+        if (IS_QK_MOD_TAP(k)) k = record->tap.count ? QK_MOD_TAP_GET_TAP_KEYCODE(k) : KC_NO;
+        uint8_t m = get_mods() | get_oneshot_mods();
+        if (k >= KC_A && k <= KC_Z && (m & MOD_MASK_SHIFT) && !(m & MOD_MASK_CAG)) {
+            if (oc_caps < 255) oc_caps++;
+        } else if (k != KC_NO && !IS_MODIFIER_KEYCODE(k)) {
+            oc_caps = 0;
         }
     }
 
