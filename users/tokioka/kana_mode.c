@@ -507,17 +507,20 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
     lone_track(pos, pressed, time);
     vm_track(pos, pressed, time);
 
+    // A key turned into its modifier lets the modifier go first, so a mark
+    // left from an earlier press cannot keep Alt or Ctrl held.
+    if (pos >= 0 && !pressed && retro_mods[pos]) {
+        unregister_mods(retro_mods[pos]);
+        retro_mods[pos] = 0;
+        passed[pos]     = false;
+        ng_release(pos, time);
+        return false;
+    }
     // A key sent as it is, such as a letter typed with Shift, is released the
     // same way even if the Shift is gone by then.
     if (pos >= 0 && !pressed && passed[pos]) {
         passed[pos] = false;
         return true;
-    }
-    if (pos >= 0 && !pressed && retro_mods[pos]) {
-        unregister_mods(retro_mods[pos]);
-        retro_mods[pos] = 0;
-        ng_release(pos, time);
-        return false;
     }
     // A key the engine took stays with it until released, even if a modifier came on.
     if (pos >= 0 && !pressed && ng_down(pos)) {
@@ -537,6 +540,7 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
         if (!hold) {
             if (pressed) {
                 key_at[pos] = record->event.key;
+                passed[pos] = false;
                 ng_press(pos, time);
             } else {
                 ng_release(pos, time);
