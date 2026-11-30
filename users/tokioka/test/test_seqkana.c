@@ -212,6 +212,11 @@ int main(){
   { int c=ng_take_bracket_prefix(); printf("%s toku bracket timeout %c\n", c==0?"ok":"NG", c?c:'-'); fails+=c!=0; }
   sq_reset(); ng_press(18,1); ng_release(18,2); ng_press(9,3); ng_release(9,4); ng_tick(900);
   { int c=ng_take_bracket_prefix(); printf("%s lenticular in time %c\n", c=='s'?"ok":"NG", c?c:'-'); fails+=c!='s'; }
+  /* V held for Shift before P is no gairaion chord with P; M after P is */
+  sq_reset(); ng_press(23,1000); ng_press(9,1030);
+  { bool c=ng_can_chord(23,9); printf("%s shift held before p\n", !c?"ok":"NG"); fails+=c; }
+  sq_reset(); ng_press(9,1000); ng_press(26,1030);
+  { bool c=ng_can_chord(26,9); printf("%s m after p\n", c?"ok":"NG"); fails+=!c; }
   printf("%d failures\n",fails);
   return fails != 0;
 }

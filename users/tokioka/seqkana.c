@@ -1021,7 +1021,11 @@ static bool chord_pending(void) { return prefix == PRE_P || prefix == PRE_PC || 
 
 bool sq_chord_pending(void) { return chord_pending(); }
 
-bool sq_can_chord(uint8_t a, uint8_t b) { return a < NG_KEYS && b < NG_KEYS && a != b && chord_pending(); }
+// Only keys from P on make the gairaion chord. A key held from before P, as V
+// held for Shift, keeps its own tap-hold.
+static bool from_p(uint8_t k) { return (int16_t)(keys[k].t_down - keys[P_P].t_down) >= 0; }
+
+bool sq_can_chord(uint8_t a, uint8_t b) { return a < NG_KEYS && b < NG_KEYS && a != b && chord_pending() && from_p(a) && from_p(b); }
 
 bool sq_mark_chord(uint8_t a, uint8_t b, uint16_t time) {
     (void)time;
