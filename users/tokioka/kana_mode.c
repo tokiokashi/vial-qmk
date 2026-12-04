@@ -314,8 +314,15 @@ void housekeeping_task_user(void) {
 // first sends the state the keyboard has.
 #define IME_RESYNC_IDLE_MS 10000
 
-static bool     ime_resync;
-static uint32_t ime_last_press;
+// The window clicked may set its IME a moment after the key typed next, so
+// keys typed within IME_RESYNC_SETTLE_MS of the click send the state again.
+// The IME may also take the key after the IME key before it applies that,
+// so the key waits IME_RESYNC_WAIT_MS after it.
+#define IME_RESYNC_SETTLE_MS 500
+#define IME_RESYNC_WAIT_MS 20
+
+static bool     ime_resync, ime_settling;
+static uint32_t ime_last_press, ime_switch_time;
 
 static bool resync_skips(uint16_t k) {
     if (k == KC_NO || IS_MODIFIER_KEYCODE(k)) return true;
@@ -342,11 +349,14 @@ static void ime_resync_track(uint16_t keycode, keyrecord_t *record) {
     // A mouse button from the mouse layer may click another window too.
     bool click = k >= QK_MOUSE_BUTTON_1 && k <= QK_MOUSE_BUTTON_8;
     if (click || k == KC_LGUI || k == KC_RGUI || ((m & (MOD_MASK_ALT | MOD_MASK_GUI)) && !IS_MODIFIER_KEYCODE(k) && k != KC_NO)) {
-        ime_resync = true;
+        ime_resync      = true;
+        ime_settling    = true;
+        ime_switch_time = now;
         return;
     }
     if (!ime_resync || (m & MOD_MASK_CTRL) || resync_skips(k)) return;
-    ime_resync = false;
+    if (ime_settling && TIMER_DIFF_32(now, ime_switch_time) >= IME_RESYNC_SETTLE_MS) ime_settling = false;
+    ime_resync = ime_settling;
     // The IME key sent below ends English as well.
     ime_eng = false;
     // Typed without the Shift held for a capital, so the IME sees the plain key.
@@ -356,6 +366,7 @@ static void ime_resync_track(uint16_t keycode, keyrecord_t *record) {
         send_keyboard_report();
     }
     tap_code(ime_on ? KC_LNG1 : KC_LNG2);
+    wait_ms(IME_RESYNC_WAIT_MS);
     if (mods) {
         set_mods(mods);
         send_keyboard_report();
@@ -385,7 +396,8 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
                 eng_word   = false;
                 caps_run   = false;
                 ime_eng    = false;
-                ime_resync = false;
+                ime_resync   = false;
+                ime_settling = false;
                 ng_flush(time);
                 ime_on = keycode == KC_LNG1;
             }
