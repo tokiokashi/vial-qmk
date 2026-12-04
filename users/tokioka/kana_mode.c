@@ -314,14 +314,19 @@ void housekeeping_task_user(void) {
 // first sends the state the keyboard has.
 #define IME_RESYNC_IDLE_MS 10000
 
-// The window clicked may set its IME a moment after the key typed next, so
-// keys typed within IME_RESYNC_SETTLE_MS of the click send the state again.
+// The window clicked may set its IME a moment after the key typed next, and
+// a page such as a chat may move the focus to its input box only on that key,
+// dropping the IME key sent before it. So the first IME_RESYNC_SETTLE_KEYS
+// keys after the click, and any typed within IME_RESYNC_SETTLE_MS of it,
+// send the state again.
 // The IME may also take the key after the IME key before it applies that,
 // so the key waits IME_RESYNC_WAIT_MS after it.
 #define IME_RESYNC_SETTLE_MS 500
+#define IME_RESYNC_SETTLE_KEYS 2
 #define IME_RESYNC_WAIT_MS 20
 
 static bool     ime_resync, ime_settling;
+static uint8_t  ime_settle_keys;
 static uint32_t ime_last_press, ime_switch_time;
 
 static bool resync_skips(uint16_t k) {
@@ -351,11 +356,13 @@ static void ime_resync_track(uint16_t keycode, keyrecord_t *record) {
     if (click || k == KC_LGUI || k == KC_RGUI || ((m & (MOD_MASK_ALT | MOD_MASK_GUI)) && !IS_MODIFIER_KEYCODE(k) && k != KC_NO)) {
         ime_resync      = true;
         ime_settling    = true;
+        ime_settle_keys = 0;
         ime_switch_time = now;
         return;
     }
     if (!ime_resync || (m & MOD_MASK_CTRL) || resync_skips(k)) return;
-    if (ime_settling && TIMER_DIFF_32(now, ime_switch_time) >= IME_RESYNC_SETTLE_MS) ime_settling = false;
+    if (ime_settle_keys < 255) ime_settle_keys++;
+    if (ime_settling && ime_settle_keys >= IME_RESYNC_SETTLE_KEYS && TIMER_DIFF_32(now, ime_switch_time) >= IME_RESYNC_SETTLE_MS) ime_settling = false;
     ime_resync = ime_settling;
     // The IME key sent below ends English as well.
     ime_eng = false;
