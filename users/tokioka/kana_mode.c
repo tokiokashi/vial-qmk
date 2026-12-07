@@ -105,6 +105,10 @@ static bool caps_run;
 static uint8_t oc_caps;
 static bool    oc_caps_done; // Shift let go after them
 
+// The IME state is to be sent again before the next key, as after a click
+// (see ime_resync_track below).
+static bool ime_resync, ime_settling;
+
 static void ime_back_to_kana(void) {
     if (!ime_eng || !ime_on) return;
     // Sent without the Shift held for ( and ), so the IME sees the plain key.
@@ -119,6 +123,11 @@ static void ime_back_to_kana(void) {
         send_keyboard_report();
     }
     ime_eng = false;
+    // The IME on key just sent is the state, and the IME has the focus, as it
+    // took the English before. Sent again before the next key, it would cut
+    // the romaji typed now, as d of de.
+    ime_resync   = false;
+    ime_settling = false;
 }
 
 void ng_send_romaji(const char *romaji) {
@@ -386,7 +395,6 @@ void housekeeping_task_user(void) {
 #define IME_RESYNC_SETTLE_KEYS 2
 #define IME_RESYNC_WAIT_MS 20
 
-static bool     ime_resync, ime_settling;
 static uint8_t  ime_settle_keys;
 static uint32_t ime_last_press, ime_switch_time;
 

@@ -183,3 +183,11 @@ TEST_F(KanaIme, one_capital_keeps_the_chords_off) {
     shifted(key_t);
     EXPECT_FALSE(kana_mode_combo_allowed(COMBO_ONCHOKU));
 }
+
+TEST_F(KanaIme, capitals_after_a_click_send_the_ime_on_key_once_before_kana) {
+    click();
+    capitals({&key_t, &key_o});
+    tap(key_t);
+    tap(key_o);
+    EXPECT_EQ(typed, (Keys{KC_LSFT, KC_LNG1, KC_LSFT, KC_T, KC_O, KC_LNG1, KC_T, KC_O}));
+}
