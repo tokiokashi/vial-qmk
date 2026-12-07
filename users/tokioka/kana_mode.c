@@ -33,6 +33,66 @@ static bool on_kana_layer(void) { return get_highest_layer(layer_state | default
 // kana within the same word. Sent when not needed, it does nothing.
 static bool ime_eng;
 
+// The cursor in the English part, counted from its first letter, and the
+// length of the part. The IME, Mozc and Mozkey alike, takes the input mode
+// from the character left of the cursor, so it is back in kana once the
+// cursor reaches the left edge of the part by Backspace or Left.
+static int16_t ime_eng_pos, ime_eng_len;
+
+static void ime_eng_start(int16_t letters) {
+    ime_eng     = true;
+    ime_eng_pos = letters;
+    ime_eng_len = letters;
+}
+
+// Follows a key typed in English, as the IME does. Converting with Space or
+// Tab, a conversion key from F6 to F10, Home, End and Down put the IME back
+// in kana.
+static void ime_eng_follow(uint16_t k) {
+    switch (k) {
+        case KC_SPC: case KC_TAB: case KC_HOME: case KC_END: case KC_DOWN:
+        case KC_F6: case KC_F7: case KC_F8: case KC_F9: case KC_F10:
+            ime_eng = false;
+            return;
+        case KC_BSPC:
+            if (ime_eng_pos > 0) {
+                ime_eng_pos--;
+                ime_eng_len--;
+            }
+            break;
+        case KC_LEFT:
+            if (ime_eng_pos > 0) ime_eng_pos--;
+            break;
+        case KC_RIGHT:
+            if (ime_eng_pos < ime_eng_len) ime_eng_pos++;
+            break;
+        case KC_DEL:
+            if (ime_eng_pos < ime_eng_len) ime_eng_len--;
+            break;
+        case KC_UP:
+            // The IME does nothing with Up in the word being typed.
+            break;
+        default:
+            if (IS_BASIC_KEYCODE(k) && !IS_MODIFIER_KEYCODE(k)) {
+                ime_eng_pos++;
+                ime_eng_len++;
+            }
+    }
+    if (ime_eng_pos <= 0) ime_eng = false;
+}
+
+// Shift pressed and let go with no key typed in it puts the IME back in kana.
+static bool shift_held, shift_used;
+
+static void shift_alone_task(void) {
+    bool held = (get_mods() | get_oneshot_mods()) & MOD_MASK_SHIFT;
+    if (shift_held && !held) {
+        if (!shift_used) ime_eng = false;
+        shift_used = false;
+    }
+    shift_held = held;
+}
+
 // Capitals just typed, as in IS or OK, with no other key since. A capital
 // typed with the other Shift then goes on with them, not as a word like Tokyo.
 static bool caps_run;
@@ -233,7 +293,7 @@ static void vm_track(int8_t pos, bool pressed, uint16_t time) {
         if (pos == vm_hold) vm_hold = -1;
         if (pos >= 0 && pos == vm_word) {
             vm_word  = -1;
-            if (vm_word_letters) ime_eng = true;
+            if (vm_word_letters && !ime_eng) ime_eng_start(vm_word_letters);
             eng_word = vm_word_letters == 1 && !caps_run;
             caps_run = vm_word_letters > 0 && !eng_word;
             eng_len  = 1;
@@ -291,6 +351,7 @@ static bool inner_to_mods(uint16_t time, int8_t cur) {
 
 void housekeeping_task_user(void) {
     vm_word_task();
+    shift_alone_task();
     if (oc_caps >= 2 && !((get_mods() | get_oneshot_mods()) & MOD_MASK_SHIFT)) {
         oc_caps = 0;
         if (!naginata_on()) ime_back_to_kana();
@@ -329,9 +390,14 @@ static bool     ime_resync, ime_settling;
 static uint8_t  ime_settle_keys;
 static uint32_t ime_last_press, ime_switch_time;
 
-static bool resync_skips(uint16_t k) {
+// A key the computer never sees: a modifier, a layer key, or a tap-hold key held.
+static bool sends_no_key(uint16_t k) {
     if (k == KC_NO || IS_MODIFIER_KEYCODE(k)) return true;
-    if (IS_QK_MOMENTARY(k) || IS_QK_TO(k) || IS_QK_TOGGLE_LAYER(k) || IS_QK_ONE_SHOT_LAYER(k) || IS_QK_ONE_SHOT_MOD(k)) return true;
+    return IS_QK_MOMENTARY(k) || IS_QK_TO(k) || IS_QK_TOGGLE_LAYER(k) || IS_QK_ONE_SHOT_LAYER(k) || IS_QK_ONE_SHOT_MOD(k);
+}
+
+static bool resync_skips(uint16_t k) {
+    if (sends_no_key(k)) return true;
     switch (k) {
         case KC_ENT: case KC_ESC: case KC_BSPC: case KC_TAB: case KC_DEL:
         case KC_LEFT: case KC_RIGHT: case KC_UP: case KC_DOWN:
@@ -351,6 +417,7 @@ static void ime_resync_track(uint16_t keycode, keyrecord_t *record) {
     if (IS_QK_LAYER_TAP(k)) k = record->tap.count ? QK_LAYER_TAP_GET_TAP_KEYCODE(k) : KC_NO;
     if (IS_QK_MOD_TAP(k)) k = record->tap.count ? QK_MOD_TAP_GET_TAP_KEYCODE(k) : KC_NO;
     uint8_t m = get_mods() | get_oneshot_mods();
+    if ((m & MOD_MASK_SHIFT) && !sends_no_key(k)) shift_used = true;
     // A mouse button from the mouse layer may click another window too.
     bool click = k >= QK_MOUSE_BUTTON_1 && k <= QK_MOUSE_BUTTON_8;
     if (click || k == KC_LGUI || k == KC_RGUI || ((m & (MOD_MASK_ALT | MOD_MASK_GUI)) && !IS_MODIFIER_KEYCODE(k) && k != KC_NO)) {
@@ -358,9 +425,21 @@ static void ime_resync_track(uint16_t keycode, keyrecord_t *record) {
         ime_settling    = true;
         ime_settle_keys = 0;
         ime_switch_time = now;
+        // The word being typed is committed when the focus moves, and the IME
+        // key sent before the next key ends English anyway.
+        eng_word = false;
+        caps_run = false;
+        ime_eng  = false;
         return;
     }
     if (!ime_resync || (m & MOD_MASK_CTRL) || resync_skips(k)) return;
+    // The IME on key would end English in the IME, as after a capital typed
+    // first after the click. The state is sent by the first key after English
+    // instead, and the IME has the focus by then, so only once.
+    if (ime_on && ime_eng) {
+        ime_settling = false;
+        return;
+    }
     if (ime_settle_keys < 255) ime_settle_keys++;
     if (ime_settling && ime_settle_keys >= IME_RESYNC_SETTLE_KEYS && TIMER_DIFF_32(now, ime_switch_time) >= IME_RESYNC_SETTLE_MS) ime_settling = false;
     ime_resync = ime_settling;
@@ -488,16 +567,18 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
         uint16_t k = keycode;
         if (IS_QK_LAYER_TAP(k)) k = record->tap.count ? QK_LAYER_TAP_GET_TAP_KEYCODE(k) : KC_NO;
         if (IS_QK_MOD_TAP(k)) k = record->tap.count ? QK_MOD_TAP_GET_TAP_KEYCODE(k) : KC_NO;
+        uint8_t m       = get_mods() | get_oneshot_mods();
+        bool    bracket = ((k == KC_LBRC || k == KC_RBRC) && !(get_mods() & MOD_MASK_SHIFT)) || k == KC_LPRN || k == KC_RPRN || ((k == KC_9 || k == KC_0) && (get_mods() & MOD_MASK_SHIFT));
         if (k == KC_ENT || k == KC_ESC) {
             ime_eng = false;
-        } else if (k >= KC_A && k <= KC_Z) {
-            uint8_t m = get_mods() | get_oneshot_mods();
-            if ((m & MOD_MASK_SHIFT) && !(m & MOD_MASK_CAG)) ime_eng = true;
-        } else if (((k == KC_LBRC || k == KC_RBRC) && !(get_mods() & MOD_MASK_SHIFT)) || k == KC_LPRN || k == KC_RPRN || ((k == KC_9 || k == KC_0) && (get_mods() & MOD_MASK_SHIFT))) {
+        } else if (bracket) {
             // The corner brackets and the parentheses end the English word:
             // the IME is back in kana for them and for what follows.
             eng_word = false;
             ime_back_to_kana();
+        } else if (!(m & MOD_MASK_CAG)) {
+            if (k >= KC_A && k <= KC_Z && (m & MOD_MASK_SHIFT) && !ime_eng) ime_eng_start(0);
+            if (ime_eng) ime_eng_follow(k);
         }
     }
 
