@@ -10,6 +10,9 @@
 using testing::_;
 using testing::Invoke;
 
+extern "C" bool kana_mode_combo_allowed(int c);
+#define COMBO_ONCHOKU 2
+
 // TK on-choku with the IME on, as after power on. The tests read the keys
 // the computer gets, in the order they go down; a key held with Shift is
 // written as the Shift and the key.
@@ -63,6 +66,16 @@ class KanaIme : public TestFixture {
         key_shift.press();
         run_one_scan_loop();
         tap(k);
+        key_shift.release();
+        run_one_scan_loop();
+        idle_for(30);
+    }
+
+    // Capitals typed in one hold of Shift.
+    void capitals(std::initializer_list<KeymapKey *> keys) {
+        key_shift.press();
+        run_one_scan_loop();
+        for (KeymapKey *k : keys) tap(*k);
         key_shift.release();
         run_one_scan_loop();
         idle_for(30);
@@ -149,4 +162,32 @@ TEST_F(KanaIme, shift_alone_ends_english) {
     idle_for(11000);
     tap(key_o);
     EXPECT_EQ(typed, (Keys{KC_LSFT, KC_T, KC_LSFT, KC_LNG1, KC_O}));
+}
+
+TEST_F(KanaIme, capitals_bring_the_chords_back_and_kana_before_the_next_key) {
+    capitals({&key_t, &key_o});
+    EXPECT_TRUE(kana_mode_combo_allowed(COMBO_ONCHOKU));
+    tap(key_o);
+    EXPECT_EQ(typed, (Keys{KC_LSFT, KC_T, KC_O, KC_LNG1, KC_O}));
+}
+
+TEST_F(KanaIme, a_capital_with_the_other_shift_goes_on_with_the_capitals) {
+    capitals({&key_t, &key_o});
+    shifted(key_t);
+    EXPECT_TRUE(kana_mode_combo_allowed(COMBO_ONCHOKU));
+    tap(key_o);
+    EXPECT_EQ(typed, (Keys{KC_LSFT, KC_T, KC_O, KC_LSFT, KC_T, KC_LNG1, KC_O}));
+}
+
+TEST_F(KanaIme, one_capital_keeps_the_chords_off) {
+    shifted(key_t);
+    EXPECT_FALSE(kana_mode_combo_allowed(COMBO_ONCHOKU));
+}
+
+TEST_F(KanaIme, capitals_after_a_click_send_the_ime_on_key_once_before_kana) {
+    click();
+    capitals({&key_t, &key_o});
+    tap(key_t);
+    tap(key_o);
+    EXPECT_EQ(typed, (Keys{KC_LSFT, KC_LNG1, KC_LSFT, KC_T, KC_O, KC_LNG1, KC_T, KC_O}));
 }

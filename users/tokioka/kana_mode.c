@@ -98,9 +98,16 @@ static void shift_alone_task(void) {
 static bool caps_run;
 
 // Capitals typed in a row in on-choku, as QR in QRコード. Two or more are not
-// an English word: once Shift is let go, the IME goes back to kana and the
-// on-choku chords come back, as the kana layouts do before their next kana.
+// an English word: once Shift is let go, the on-choku chords come back, and
+// the IME goes back to kana before the next key, as the kana layouts do
+// before their next kana. A capital typed then with the other Shift goes on
+// with them, as in ABC typed across both Shifts.
 static uint8_t oc_caps;
+static bool    oc_caps_done; // Shift let go after them
+
+// The IME state is to be sent again before the next key, as after a click
+// (see ime_resync_track below).
+static bool ime_resync, ime_settling;
 
 static void ime_back_to_kana(void) {
     if (!ime_eng || !ime_on) return;
@@ -116,6 +123,11 @@ static void ime_back_to_kana(void) {
         send_keyboard_report();
     }
     ime_eng = false;
+    // The IME on key just sent is the state, and the IME has the focus, as it
+    // took the English before. Sent again before the next key, it would cut
+    // the romaji typed now, as d of de.
+    ime_resync   = false;
+    ime_settling = false;
 }
 
 void ng_send_romaji(const char *romaji) {
@@ -352,10 +364,7 @@ static bool inner_to_mods(uint16_t time, int8_t cur) {
 void housekeeping_task_user(void) {
     vm_word_task();
     shift_alone_task();
-    if (oc_caps >= 2 && !((get_mods() | get_oneshot_mods()) & MOD_MASK_SHIFT)) {
-        oc_caps = 0;
-        if (!naginata_on()) ime_back_to_kana();
-    }
+    if (oc_caps >= 2 && !((get_mods() | get_oneshot_mods()) & MOD_MASK_SHIFT)) oc_caps_done = true;
     if (naginata_on()) ng_tick(timer_read());
     if (inner_pos < 0 || timer_elapsed(inner_time) < INNER_WAIT_MS) return;
     if (!ng_down(inner_holder)) {
@@ -386,7 +395,6 @@ void housekeeping_task_user(void) {
 #define IME_RESYNC_SETTLE_KEYS 2
 #define IME_RESYNC_WAIT_MS 20
 
-static bool     ime_resync, ime_settling;
 static uint8_t  ime_settle_keys;
 static uint32_t ime_last_press, ime_switch_time;
 
@@ -427,9 +435,11 @@ static void ime_resync_track(uint16_t keycode, keyrecord_t *record) {
         ime_switch_time = now;
         // The word being typed is committed when the focus moves, and the IME
         // key sent before the next key ends English anyway.
-        eng_word = false;
-        caps_run = false;
-        ime_eng  = false;
+        eng_word     = false;
+        caps_run     = false;
+        ime_eng      = false;
+        oc_caps      = 0;
+        oc_caps_done = false;
         return;
     }
     if (!ime_resync || (m & MOD_MASK_CTRL) || resync_skips(k)) return;
@@ -588,8 +598,11 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
         uint8_t m = get_mods() | get_oneshot_mods();
         if (k >= KC_A && k <= KC_Z && (m & MOD_MASK_SHIFT) && !(m & MOD_MASK_CAG)) {
             if (oc_caps < 255) oc_caps++;
-        } else if (k != KC_NO && !IS_MODIFIER_KEYCODE(k)) {
-            oc_caps = 0;
+            oc_caps_done = false;
+        } else if (!sends_no_key(k)) {
+            if (oc_caps_done) ime_back_to_kana();
+            oc_caps      = 0;
+            oc_caps_done = false;
         }
     }
 
@@ -763,6 +776,7 @@ bool kana_mode_combo_allowed(combo_class_t c) {
         default:
             // Off while the IME is in English after a letter typed with
             // Shift, or while Shift is on, so the vowels there are letters.
-            return ime_on && !cfg.naginata && !ime_eng && !((get_mods() | get_oneshot_mods()) & MOD_MASK_SHIFT);
+            // Capitals typed in a row are not English once Shift is let go.
+            return ime_on && !cfg.naginata && (!ime_eng || oc_caps_done) && !((get_mods() | get_oneshot_mods()) & MOD_MASK_SHIFT);
     }
 }
