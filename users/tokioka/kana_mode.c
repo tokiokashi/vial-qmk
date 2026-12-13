@@ -17,6 +17,7 @@ typedef union {
         bool naginata : 1;
         bool prefix_only : 1;
         bool sequential : 1; // the engine runs Tsukuyomi, not f1898
+        bool right_swap : 1; // the right hand of TK on-choku has the new layout
     };
 } user_config_t;
 
@@ -517,6 +518,12 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
                 eeconfig_update_user(cfg.raw);
             }
             return false;
+        case OC_RIGHT_SW:
+            if (pressed) {
+                cfg.right_swap = !cfg.right_swap;
+                eeconfig_update_user(cfg.raw);
+            }
+            return false;
         case NG_POST:
             if (pressed) {
                 cfg.prefix_only = !cfg.prefix_only;
@@ -718,12 +725,41 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
 static bool is_plain_pos(int8_t p) { return p >= 20 && p < NG_KEYS; }
 static bool keep_tap_hold[NG_KEYS];
 
+// The new right hand of TK on-choku moves five letters of layer 0, so that
+// only y, b and f are on the inner column:
+//   F W R Y P      F W R H P
+//   K T N S H  ->  Y T N S K
+//   G D M Z B      B D M Z G
+// The letters are swapped where the keymap is read, so a combo of letters
+// such as desu (D+S) follows them. With Ctrl, Alt or GUI held a key keeps
+// its letter of layer 0, which the key overrides turn into the QWERTY
+// letter of its place. That is decided at the press so its release matches.
+typedef struct {
+    int8_t   pos;
+    uint16_t from, to;
+} right_swap_t;
+static const right_swap_t right_swaps[] = {
+    {8, KC_Y, KC_H}, {15, KC_K, KC_Y}, {19, KC_H, KC_K}, {25, KC_G, KC_B}, {29, KC_B, KC_G},
+};
+static bool swap_on_press[NG_KEYS];
+
+bool kana_mode_right_swapped(void) { return cfg.right_swap; }
+
 bool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {
     if (record->event.pressed) {
         int8_t pos = ng_pos(record->event.key);
         if (is_plain_pos(pos)) keep_tap_hold[pos] = eng_word || (get_mods() & MOD_MASK_CAG);
+        if (pos >= 0 && pos < NG_KEYS) swap_on_press[pos] = cfg.right_swap && !naginata_on() && !(get_mods() & MOD_MASK_CAG);
     }
     return true;
+}
+
+static uint16_t right_swapped(int8_t pos, uint16_t keycode) {
+    if (pos < 0 || pos >= NG_KEYS || !swap_on_press[pos]) return keycode;
+    for (uint8_t i = 0; i < sizeof(right_swaps) / sizeof(right_swaps[0]); i++) {
+        if (right_swaps[i].pos == pos && right_swaps[i].from == keycode) return right_swaps[i].to;
+    }
+    return keycode;
 }
 
 // The rest follows the default keymap_key_to_keycode; no board here has
@@ -735,11 +771,12 @@ uint16_t keymap_key_to_keycode(uint8_t layer, keypos_t key) {
 #endif
     if (key.row >= MATRIX_ROWS || key.col >= MATRIX_COLS) return KC_NO;
     uint16_t keycode = keycode_at_keymap_location(layer, key.row, key.col);
-    if (layer == 0 && naginata_on() && IS_QK_MOD_TAP(keycode)) {
-        int8_t pos = ng_pos(key);
+    if (layer != 0) return keycode;
+    int8_t pos = ng_pos(key);
+    if (naginata_on() && IS_QK_MOD_TAP(keycode)) {
         if (is_plain_pos(pos) && !keep_tap_hold[pos]) return QK_MOD_TAP_GET_TAP_KEYCODE(keycode);
     }
-    return keycode;
+    return right_swapped(pos, keycode);
 }
 
 // A tap-hold key and a key pressed during it that make kana together, such as

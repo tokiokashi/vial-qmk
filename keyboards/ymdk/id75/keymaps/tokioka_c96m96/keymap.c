@@ -88,11 +88,19 @@ bool process_record_user(uint16_t keycode, keyrecord_t *record) {
 /* Combo slots follow ID75_c96m96.vil:
  * 0-1 fg/hj IME, 2-5 Caps Word, Caps Lock, ! and ? on the bottom row,
  * 6-7 thumb macros, 8-9 IME on the QWERTY layer, 11 volume, 10 and 12- TK on-choku.
+ * 94-95 IME on and ? for the new right hand of TK on-choku.
  */
 /* In Naginata mode the engine reads fg and hj itself, so that hj inside a
  * chord such as R+H+J (zya) is not taken as IME on. */
 bool combo_should_trigger(uint16_t combo_index, combo_t *combo, uint16_t keycode, keyrecord_t *record) {
     switch (combo_index) {
+        // IME on (T+K) and ? (Z+B) are set by place; the new right hand of
+        // on-choku has them as Y+T and Z+G in slots 94 and 95.
+        case 1:
+        case 5:
+            return !kana_mode_right_swapped() && kana_mode_combo_allowed(COMBO_NOT_NAGINATA);
+        case 94 ... 95:
+            return kana_mode_right_swapped() && kana_mode_combo_allowed(COMBO_NOT_NAGINATA);
         case 6 ... 7:
         case 11:
             return kana_mode_combo_allowed(COMBO_ALWAYS);
