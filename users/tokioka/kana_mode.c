@@ -725,11 +725,11 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
 static bool is_plain_pos(int8_t p) { return p >= 20 && p < NG_KEYS; }
 static bool keep_tap_hold[NG_KEYS];
 
-// The new right hand of TK on-choku moves five letters of layer 0, so that
-// only y, b and f are on the inner column:
-//   F W R Y P      F W R H P
+// The new right hand of TK on-choku moves six letters of layer 0, so that
+// only y, p and f are on the inner column:
+//   F W R Y P      F W R H B
 //   K T N S H  ->  Y T N S K
-//   G D M Z B      B D M Z G
+//   G D M Z B      P D M Z G
 // The letters are swapped where the keymap is read, so a combo of letters
 // such as desu (D+S) follows them. With Ctrl, Alt or GUI held a key keeps
 // its letter of layer 0, which the key overrides turn into the QWERTY
@@ -739,7 +739,7 @@ typedef struct {
     uint16_t from, to;
 } right_swap_t;
 static const right_swap_t right_swaps[] = {
-    {8, KC_Y, KC_H}, {15, KC_K, KC_Y}, {19, KC_H, KC_K}, {25, KC_G, KC_B}, {29, KC_B, KC_G},
+    {8, KC_Y, KC_H}, {9, KC_P, KC_B}, {15, KC_K, KC_Y}, {19, KC_H, KC_K}, {25, KC_G, KC_P}, {29, KC_B, KC_G},
 };
 static bool swap_on_press[NG_KEYS];
 
