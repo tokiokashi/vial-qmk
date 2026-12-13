@@ -224,7 +224,8 @@ bool combo_should_trigger(uint16_t combo_index, combo_t *combo, uint16_t keycode
             return kana_mode_right_swapped() && kana_mode_combo_allowed(COMBO_NOT_NAGINATA);
         case 6 ... 7:
             return kana_mode_combo_allowed(COMBO_ALWAYS);
-        case 0 ... 5:
+        case 0:
+        case 2 ... 4:
         case 8 ... 9:
             return kana_mode_combo_allowed(COMBO_NOT_NAGINATA);
         default:
