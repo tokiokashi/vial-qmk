@@ -730,9 +730,7 @@ static bool keep_tap_hold[NG_KEYS];
 //   F W R Y P      F W R H P
 //   K T N S H  ->  Y T N S K
 //   G D M Z B      B D M Z G
-// Only with the IME on, as English keeps the layout of layer 0, which has
-// R and Y side by side and H on the home row. The letters are swapped where
-// the keymap is read, so a combo of letters
+// The letters are swapped where the keymap is read, so a combo of letters
 // such as desu (D+S) follows them. With Ctrl, Alt or GUI held a key keeps
 // its letter of layer 0, which the key overrides turn into the QWERTY
 // letter of its place. That is decided at the press so its release matches.
@@ -751,7 +749,7 @@ bool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {
     if (record->event.pressed) {
         int8_t pos = ng_pos(record->event.key);
         if (is_plain_pos(pos)) keep_tap_hold[pos] = eng_word || (get_mods() & MOD_MASK_CAG);
-        if (pos >= 0 && pos < NG_KEYS) swap_on_press[pos] = cfg.right_swap && ime_on && !cfg.naginata && !(get_mods() & MOD_MASK_CAG);
+        if (pos >= 0 && pos < NG_KEYS) swap_on_press[pos] = cfg.right_swap && !naginata_on() && !(get_mods() & MOD_MASK_CAG);
     }
     return true;
 }
