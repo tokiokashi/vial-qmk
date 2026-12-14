@@ -470,9 +470,17 @@ static void ime_resync_track(uint16_t keycode, keyrecord_t *record) {
     }
 }
 
+static void decide_letter(keypos_t key);
+
 bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos) {
     uint16_t time    = record->event.time;
     bool     pressed = record->event.pressed;
+
+    // A key pressed while a mod-tap is still deciding reaches here after the
+    // mod-tap is held, as for Ctrl+/ with the Ctrl on the bottom row. The
+    // Ctrl is down only now, and the action of the key is looked up after
+    // this, so the letter for shortcuts is decided again here.
+    if (pressed) decide_letter(record->event.key);
 
     // The chords of Tsukuyomi, for gairaion and for the youon, follow the
     // combo term set in Vial, and its prefix timeout the Auto Shift timeout,
@@ -782,17 +790,23 @@ static uint16_t qwerty_shortcut(int8_t pos, uint16_t keycode) {
 
 bool kana_mode_right_swapped(void) { return cfg.right_swap; }
 
+// Decides the letter that a key pressed now gives on layer 0. The key keeps
+// it until released, so that the release finds the keycode of the press.
+static void decide_letter(keypos_t key) {
+    int8_t pos = ng_pos(key);
+    if (pos < 0 || pos >= NG_KEYS) return;
+    uint8_t  mods        = get_mods() | get_oneshot_mods();
+    bool     cag         = mods & MOD_MASK_CAG;
+    uint16_t raw         = keycode_at_keymap_location(0, key.row, key.col);
+    qwerty_on_press[pos] = cag && !(raw == KC_ESC && (mods & MOD_MASK_CTRL));
+    swap_on_press[pos]   = cfg.right_swap && !naginata_on() && !cag;
+}
+
 bool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {
     if (record->event.pressed) {
         int8_t pos = ng_pos(record->event.key);
         if (is_plain_pos(pos)) keep_tap_hold[pos] = eng_word || (get_mods() & MOD_MASK_CAG);
-        if (pos >= 0 && pos < NG_KEYS) {
-            uint8_t mods         = get_mods() | get_oneshot_mods();
-            bool    cag          = mods & MOD_MASK_CAG;
-            uint16_t raw         = keycode_at_keymap_location(0, record->event.key.row, record->event.key.col);
-            qwerty_on_press[pos] = cag && !(raw == KC_ESC && (mods & MOD_MASK_CTRL));
-            swap_on_press[pos]   = cfg.right_swap && !naginata_on() && !cag;
-        }
+        decide_letter(record->event.key);
     }
     return true;
 }
