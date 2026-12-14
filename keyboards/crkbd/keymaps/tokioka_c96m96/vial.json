@@ -10,7 +10,9 @@
     {"name": "NG_NAGINATA", "title": "Make hj go to Naginata", "shortName": "KanaNG"},
     {"name": "NG_TKY_SW", "title": "Switch the layout hj goes to between Naginata and Tsukuyomi", "shortName": "KanaTKYSW"},
     {"name": "NG_TSUKUYOMI", "title": "Make hj go to Tsukuyomi", "shortName": "KanaTKY"},
-    {"name": "OC_RIGHT_SW", "title": "Switch the right hand of TK on-choku (fewer keys on the inner column)", "shortName": "TKRight"}
+    {"name": "OC_RIGHT_SW", "title": "Switch the right hand of TK on-choku (fewer keys on the inner column)", "shortName": "TKRight"},
+    {"name": "OC_RIGHT_OLD", "title": "Give the right hand of TK on-choku the Onishi layout", "shortName": "TKROld"},
+    {"name": "OC_RIGHT_NEW", "title": "Give the right hand of TK on-choku the layout with fewer keys on the inner column", "shortName": "TKRNew"}
   ],
   "matrix": { "rows": 8, "cols": 7 },
   "layouts": {

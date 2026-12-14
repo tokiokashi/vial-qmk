@@ -13,6 +13,8 @@ enum kana_keycodes {
     NG_TKY_SW,       // make hj go to f1898 or Tsukuyomi, whichever it did not
     NG_TSUKUYOMI,    // make hj go to Tsukuyomi
     OC_RIGHT_SW,     // switch the right hand of TK on-choku to the layout with less on the inner column
+    OC_RIGHT_OLD,    // give the right hand of TK on-choku the Onishi layout
+    OC_RIGHT_NEW,    // give the right hand of TK on-choku the layout with less on the inner column
 };
 
 // How a Vial combo slot behaves by mode.
@@ -27,7 +29,8 @@ void kana_mode_init(void);
 // Returns false when the key was used up.
 bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos);
 bool kana_mode_combo_allowed(combo_class_t c);
-// The right hand of TK on-choku is switched by OC_RIGHT_SW. A combo set by
+// The right hand of TK on-choku is switched by OC_RIGHT_SW, or set by
+// OC_RIGHT_OLD and OC_RIGHT_NEW. A combo set by
 // the place of its keys, such as IME on, has one slot for each layout.
 bool kana_mode_right_swapped(void);
 

@@ -519,8 +519,10 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
             }
             return false;
         case OC_RIGHT_SW:
+        case OC_RIGHT_OLD:
+        case OC_RIGHT_NEW:
             if (pressed) {
-                cfg.right_swap = !cfg.right_swap;
+                cfg.right_swap = keycode == OC_RIGHT_SW ? !cfg.right_swap : keycode == OC_RIGHT_NEW;
                 eeconfig_update_user(cfg.raw);
             }
             return false;
