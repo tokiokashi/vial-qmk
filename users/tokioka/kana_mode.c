@@ -743,13 +743,54 @@ static const right_swap_t right_swaps[] = {
 };
 static bool swap_on_press[NG_KEYS];
 
+// With Ctrl, Alt or GUI on, a letter key of layer 0 gives the QWERTY letter
+// of its place, so shortcuts stay where they are whatever the layout. A
+// tap-hold key keeps its hold. Esc with Ctrl stays Esc for Ctrl+Shift+Esc.
+// The mods are read when the key is taken up, after a tap-hold key held
+// for Ctrl has become Ctrl, and kept for its release.
+static const uint8_t qwerty_at[NG_KEYS] = {
+    KC_Q, KC_W, KC_E, KC_R, KC_T, KC_Y, KC_U, KC_I,    KC_O,   KC_P,
+    KC_A, KC_S, KC_D, KC_F, KC_G, KC_H, KC_J, KC_K,    KC_L,   KC_SCLN,
+    KC_Z, KC_X, KC_C, KC_V, KC_B, KC_N, KC_M, KC_COMM, KC_DOT, KC_SLSH,
+};
+static bool qwerty_on_press[NG_KEYS];
+
+static bool takes_qwerty(uint16_t tap) {
+    switch (tap) {
+        case KC_A ... KC_Z:
+        case KC_MINS:
+        case KC_SCLN:
+        case KC_COMM:
+        case KC_DOT:
+        case KC_SLSH:
+        case KC_ESC:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static uint16_t qwerty_shortcut(int8_t pos, uint16_t keycode) {
+    if (IS_QK_MOD_TAP(keycode)) {
+        uint16_t tap = QK_MOD_TAP_GET_TAP_KEYCODE(keycode);
+        return takes_qwerty(tap) ? MT(QK_MOD_TAP_GET_MODS(keycode), qwerty_at[pos]) : keycode;
+    }
+    return takes_qwerty(keycode) ? qwerty_at[pos] : keycode;
+}
+
 bool kana_mode_right_swapped(void) { return cfg.right_swap; }
 
 bool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {
     if (record->event.pressed) {
         int8_t pos = ng_pos(record->event.key);
         if (is_plain_pos(pos)) keep_tap_hold[pos] = eng_word || (get_mods() & MOD_MASK_CAG);
-        if (pos >= 0 && pos < NG_KEYS) swap_on_press[pos] = cfg.right_swap && !naginata_on() && !(get_mods() & MOD_MASK_CAG);
+        if (pos >= 0 && pos < NG_KEYS) {
+            uint8_t mods         = get_mods() | get_oneshot_mods();
+            bool    cag          = mods & MOD_MASK_CAG;
+            uint16_t raw         = keycode_at_keymap_location(0, record->event.key.row, record->event.key.col);
+            qwerty_on_press[pos] = cag && !(raw == KC_ESC && (mods & MOD_MASK_CTRL));
+            swap_on_press[pos]   = cfg.right_swap && !naginata_on() && !cag;
+        }
     }
     return true;
 }
@@ -773,6 +814,7 @@ uint16_t keymap_key_to_keycode(uint8_t layer, keypos_t key) {
     uint16_t keycode = keycode_at_keymap_location(layer, key.row, key.col);
     if (layer != 0) return keycode;
     int8_t pos = ng_pos(key);
+    if (pos >= 0 && pos < NG_KEYS && qwerty_on_press[pos]) return qwerty_shortcut(pos, keycode);
     if (naginata_on() && IS_QK_MOD_TAP(keycode)) {
         if (is_plain_pos(pos) && !keep_tap_hold[pos]) return QK_MOD_TAP_GET_TAP_KEYCODE(keycode);
     }
