@@ -472,6 +472,21 @@ static void ime_resync_track(uint16_t keycode, keyrecord_t *record) {
 
 static void decide_letter(keypos_t key);
 
+// The z or s typed just before in on-choku with the IME in kana, which
+// makes a [ typed next the double corner or lenticular bracket, or 0.
+static char oc_bracket_prefix;
+
+// The opening bracket after its z or s, then the closing one, committed with
+// Enter, and the cursor put back between the two.
+static void send_bracket_pair(char c) {
+    tap_code(KC_LBRC);
+    const char s[2] = {c, 0};
+    send_string(s);
+    tap_code(KC_RBRC);
+    tap_code(KC_ENT);
+    tap_code(KC_LEFT);
+}
+
 bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos) {
     uint16_t time    = record->event.time;
     bool     pressed = record->event.pressed;
@@ -709,13 +724,42 @@ bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos)
     //   the lenticular ones
     // - the toku key and then a digit gives m and the digit, the circled number
     // Another typed key ends the prefix; a layer key pressed to reach them does not.
-    if (pressed && IS_BASIC_KEYCODE(keycode) && !IS_MODIFIER_KEYCODE(keycode)) {
-        char c = ng_take_bracket_prefix();
-        if (c == 'z' && keycode >= KC_1 && keycode <= KC_0) c = 'm';
-        else if (keycode != KC_LBRC && keycode != KC_RBRC) c = 0;
-        if (c && naginata_on() && !(get_mods() & MOD_MASK_SHIFT)) {
-            const char s[2] = {c, 0};
-            send_string(s);
+    // In on-choku the z or s is typed as a letter just before the [.
+    // The opening bracket of either kind comes with its closing one.
+    static bool lbrc_paired;
+    if (!pressed && keycode == KC_LBRC && lbrc_paired) {
+        lbrc_paired = false;
+        return false;
+    }
+    if (pressed) {
+        char oc           = oc_bracket_prefix;
+        oc_bracket_prefix = 0;
+        bool plain        = !(get_mods() & MOD_MASK_SHIFT);
+        bool oc_kana      = ime_on && !cfg.naginata && !ime_eng && !eng_word && plain;
+        uint16_t k = keycode;
+        if (IS_QK_LAYER_TAP(k)) k = record->tap.count ? QK_LAYER_TAP_GET_TAP_KEYCODE(k) : KC_NO;
+        if (IS_QK_MOD_TAP(k)) k = record->tap.count ? QK_MOD_TAP_GET_TAP_KEYCODE(k) : KC_NO;
+        if (sends_no_key(k)) {
+            oc_bracket_prefix = oc;
+        } else if ((k == KC_Z || k == KC_S) && oc_kana && !get_oneshot_mods() && !(get_mods() & MOD_MASK_CAG)) {
+            oc_bracket_prefix = k == KC_Z ? 'z' : 's';
+        }
+        if (IS_BASIC_KEYCODE(keycode) && !IS_MODIFIER_KEYCODE(keycode)) {
+            char c = ng_take_bracket_prefix();
+            if (c == 'z' && keycode >= KC_1 && keycode <= KC_0) c = 'm';
+            else if (keycode != KC_LBRC && keycode != KC_RBRC) c = 0;
+            if (!naginata_on() || !plain) c = 0;
+            if (c) {
+                const char s[2] = {c, 0};
+                send_string(s);
+            }
+            if (keycode == KC_LBRC && !c && oc_kana) c = oc;
+            if (keycode == KC_LBRC && c) {
+                send_bracket_pair(c);
+                lbrc_paired = true;
+                if (pos >= 0) passed[pos] = false;
+                return false;
+            }
         }
     }
     // A key sent as it is without Shift ends the capitals. V and M do not,

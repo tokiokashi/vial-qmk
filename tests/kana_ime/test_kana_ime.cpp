@@ -30,10 +30,16 @@ class KanaIme : public TestFixture {
     KeymapKey key_bspc{0, 5, 0, KC_BSPC};
     KeymapKey key_space{0, 6, 0, KC_SPC};
     KeymapKey key_left{0, 7, 0, KC_LEFT};
+    KeymapKey key_z{0, 8, 0, KC_Z};
+    KeymapKey key_s{0, 9, 0, KC_S};
+    KeymapKey key_lbrc{0, 0, 1, KC_LBRC};
+    KeymapKey key_rbrc{0, 1, 1, KC_RBRC};
+    KeymapKey key_ime_off{0, 2, 1, KC_LNG2};
+    KeymapKey key_ime_on{0, 3, 1, KC_LNG1};
 
     void SetUp() override {
         TestFixture::SetUp();
-        set_keymap({key_shift, key_t, key_o, key_click, key_enter, key_bspc, key_space, key_left});
+        set_keymap({key_shift, key_t, key_o, key_click, key_enter, key_bspc, key_space, key_left, key_z, key_s, key_lbrc, key_rbrc, key_ime_off, key_ime_on});
         // The state of kana_mode.c stays from the test before: Enter ends
         // English, and two keys after a pause send any state left to send.
         EXPECT_CALL(driver, send_keyboard_mock(_)).WillRepeatedly(Invoke([this](report_keyboard_t &r) {
@@ -190,4 +196,45 @@ TEST_F(KanaIme, capitals_after_a_click_send_the_ime_on_key_once_before_kana) {
     tap(key_t);
     tap(key_o);
     EXPECT_EQ(typed, (Keys{KC_LSFT, KC_LNG1, KC_LSFT, KC_T, KC_O, KC_LNG1, KC_T, KC_O}));
+}
+
+TEST_F(KanaIme, z_and_the_opening_bracket_come_with_the_closing_one) {
+    tap(key_z);
+    tap(key_lbrc);
+    EXPECT_EQ(typed, (Keys{KC_Z, KC_LBRC, KC_Z, KC_RBRC, KC_ENT, KC_LEFT}));
+}
+
+TEST_F(KanaIme, s_and_the_opening_bracket_come_with_the_closing_one) {
+    tap(key_s);
+    tap(key_lbrc);
+    EXPECT_EQ(typed, (Keys{KC_S, KC_LBRC, KC_S, KC_RBRC, KC_ENT, KC_LEFT}));
+}
+
+TEST_F(KanaIme, the_corner_bracket_and_the_closing_ones_stay_alone) {
+    tap(key_lbrc);
+    tap(key_z);
+    tap(key_rbrc);
+    EXPECT_EQ(typed, (Keys{KC_LBRC, KC_Z, KC_RBRC}));
+}
+
+TEST_F(KanaIme, a_key_between_z_and_the_bracket_keeps_it_alone) {
+    tap(key_z);
+    tap(key_o);
+    tap(key_lbrc);
+    EXPECT_EQ(typed, (Keys{KC_Z, KC_O, KC_LBRC}));
+}
+
+TEST_F(KanaIme, no_pair_with_the_ime_off) {
+    tap(key_ime_off);
+    tap(key_z);
+    tap(key_lbrc);
+    tap(key_ime_on);
+    EXPECT_EQ(typed, (Keys{KC_LNG2, KC_Z, KC_LBRC, KC_LNG1}));
+}
+
+TEST_F(KanaIme, no_pair_after_z_in_english) {
+    shifted(key_t);
+    tap(key_z);
+    tap(key_lbrc);
+    EXPECT_EQ(typed, (Keys{KC_LSFT, KC_T, KC_Z, KC_LNG1, KC_LBRC}));
 }
