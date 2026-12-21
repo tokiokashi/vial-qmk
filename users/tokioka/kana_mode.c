@@ -405,6 +405,10 @@ void housekeeping_task_user(void) {
 #define IME_RESYNC_SETTLE_MS 500
 #define IME_RESYNC_SETTLE_KEYS 2
 #define IME_RESYNC_WAIT_MS 20
+// A page that moves the focus on the first key takes a moment to do it, and
+// drops an IME key sent before then. Between the keys of one press, the IME
+// on key waits IME_RESYNC_FOCUS_MS after the first character.
+#define IME_RESYNC_FOCUS_MS 50
 
 static uint8_t  ime_settle_keys;
 static uint32_t ime_last_press, ime_switch_time;
@@ -490,6 +494,7 @@ static void ime_char_sent(void) {
     if (!ime_resync || !ime_on || ime_settle_keys != 1) return;
     ime_resync   = false;
     ime_settling = false;
+    wait_ms(IME_RESYNC_FOCUS_MS);
     send_ime_state();
 }
 
