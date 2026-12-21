@@ -17,9 +17,14 @@ uint16_t keycode_at_keymap_location(uint8_t layer, uint8_t row, uint8_t col) { r
 
 void keyboard_post_init_user(void) { kana_mode_init(); }
 
-// QK_MACRO_0 stands for the Vial macro of あん, which taps a, n and n.
+// QK_MACRO_0 stands for the Vial macro of あん, which taps a, n and n, and
+// QK_MACRO_1 for a stroke of the kana engine typing あん.
 bool process_record_user(uint16_t keycode, keyrecord_t *record) {
     if (!kana_mode_process_record(keycode, record, ng_pos(record->event.key))) return false;
+    if (keycode == QK_MACRO_1) {
+        if (record->event.pressed) ng_send_romaji("ann");
+        return false;
+    }
     if (keycode != QK_MACRO_0) return true;
     if (record->event.pressed) {
         static const uint8_t keys[] = {KC_A, KC_N, KC_N};

@@ -37,10 +37,11 @@ class KanaIme : public TestFixture {
     KeymapKey key_ime_off{0, 2, 1, KC_LNG2};
     KeymapKey key_ime_on{0, 3, 1, KC_LNG1};
     KeymapKey key_ann{0, 4, 1, QK_MACRO_0};
+    KeymapKey key_ng_ann{0, 5, 1, QK_MACRO_1};
 
     void SetUp() override {
         TestFixture::SetUp();
-        set_keymap({key_shift, key_t, key_o, key_click, key_enter, key_bspc, key_space, key_left, key_z, key_s, key_lbrc, key_rbrc, key_ime_off, key_ime_on, key_ann});
+        set_keymap({key_shift, key_t, key_o, key_click, key_enter, key_bspc, key_space, key_left, key_z, key_s, key_lbrc, key_rbrc, key_ime_off, key_ime_on, key_ann, key_ng_ann});
         // The state of kana_mode.c stays from the test before: Enter ends
         // English, and two keys after a pause send any state left to send.
         EXPECT_CALL(driver, send_keyboard_mock(_)).WillRepeatedly(Invoke([this](report_keyboard_t &r) {
@@ -115,6 +116,13 @@ TEST_F(KanaIme, keys_soon_after_a_click_send_the_ime_on_key_only_twice) {
 TEST_F(KanaIme, a_macro_of_two_kana_after_a_click_gets_the_ime_on_key_after_its_first_key) {
     click();
     tap(key_ann);
+    tap(key_t);
+    EXPECT_EQ(typed, (Keys{KC_LNG1, KC_A, KC_LNG1, KC_N, KC_N, KC_T}));
+}
+
+TEST_F(KanaIme, two_kana_of_the_engine_after_a_click_get_the_ime_on_key_after_the_first_letter) {
+    click();
+    tap(key_ng_ann);
     tap(key_t);
     EXPECT_EQ(typed, (Keys{KC_LNG1, KC_A, KC_LNG1, KC_N, KC_N, KC_T}));
 }

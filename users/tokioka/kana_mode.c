@@ -131,10 +131,16 @@ static void ime_back_to_kana(void) {
     ime_settling = false;
 }
 
+static void ime_char_sent(void);
+
 void ng_send_romaji(const char *romaji) {
     caps_run = false;
     ime_back_to_kana();
-    send_string(romaji);
+    for (const char *c = romaji; *c; c++) {
+        const char s[2] = {*c, 0};
+        send_string(s);
+        ime_char_sent();
+    }
 }
 
 void ng_ime(bool on) {
@@ -392,8 +398,8 @@ void housekeeping_task_user(void) {
 // send the state again.
 // The IME on key is sent again only once, right after the first character.
 // Once two kana are typed, the IME converts them live, and an IME on key then
-// picks the conversion, which the next key commits. So a macro of two kana,
-// as ann, gets it after its first key (dynamic_keymap_macro_key_sent_user).
+// picks the conversion, which the next key commits. So a key typing two kana,
+// as ann, gets it after its first character (ime_char_sent).
 // The IME may also take the key after the IME key before it applies that,
 // so the key waits IME_RESYNC_WAIT_MS after it.
 #define IME_RESYNC_SETTLE_MS 500
@@ -478,13 +484,16 @@ static void ime_resync_track(uint16_t keycode, keyrecord_t *record) {
     send_ime_state();
 }
 
-// The IME on key after the first key of a macro, as a after the click in ann.
-void dynamic_keymap_macro_key_sent_user(void) {
+// The IME on key after the first character typed by the first key, as a of
+// ann, whether a Vial macro or the kana engine typed it.
+static void ime_char_sent(void) {
     if (!ime_resync || !ime_on || ime_settle_keys != 1) return;
     ime_resync   = false;
     ime_settling = false;
     send_ime_state();
 }
+
+void dynamic_keymap_macro_key_sent_user(void) { ime_char_sent(); }
 
 static void decide_letter(keypos_t key);
 
