@@ -242,6 +242,8 @@ static uint16_t decode_keycode(uint16_t kc) {
     return kc;
 }
 
+__attribute__((weak)) void dynamic_keymap_macro_key_sent_user(void) {}
+
 void dynamic_keymap_macro_send(uint8_t id) {
     if (id >= DYNAMIC_KEYMAP_MACRO_COUNT) {
         return;
@@ -292,8 +294,10 @@ void dynamic_keymap_macro_send(uint8_t id) {
             if (data[1] == SS_TAP_CODE || data[1] == SS_DOWN_CODE || data[1] == SS_UP_CODE) {
                 // For tap, down, up, just stuff it into the array and send_string it
                 data[2] = dynamic_keymap_read_byte(offset++);
-                if (data[2] != 0)
+                if (data[2] != 0) {
                     send_string(data);
+                    if (data[1] == SS_TAP_CODE) dynamic_keymap_macro_key_sent_user();
+                }
             } else if (data[1] == VIAL_MACRO_EXT_TAP || data[1] == VIAL_MACRO_EXT_DOWN || data[1] == VIAL_MACRO_EXT_UP) {
                 data[2] = dynamic_keymap_read_byte(offset++);
                 if (data[2] != 0) {
@@ -305,6 +309,7 @@ void dynamic_keymap_macro_send(uint8_t id) {
                         switch (data[1]) {
                         case VIAL_MACRO_EXT_TAP:
                             vial_keycode_tap(kc);
+                            dynamic_keymap_macro_key_sent_user();
                             break;
                         case VIAL_MACRO_EXT_DOWN:
                             vial_keycode_down(kc);
@@ -328,6 +333,7 @@ void dynamic_keymap_macro_send(uint8_t id) {
         } else {
             // If the char wasn't magic, just send it
             send_string_with_delay(data, DYNAMIC_KEYMAP_MACRO_DELAY);
+            dynamic_keymap_macro_key_sent_user();
         }
     }
 }

@@ -131,10 +131,16 @@ static void ime_back_to_kana(void) {
     ime_settling = false;
 }
 
+static void ime_char_sent(void);
+
 void ng_send_romaji(const char *romaji) {
     caps_run = false;
     ime_back_to_kana();
-    send_string(romaji);
+    for (const char *c = romaji; *c; c++) {
+        const char s[2] = {*c, 0};
+        send_string(s);
+        ime_char_sent();
+    }
 }
 
 void ng_ime(bool on) {
@@ -390,11 +396,19 @@ void housekeeping_task_user(void) {
 // dropping the IME key sent before it. So the first IME_RESYNC_SETTLE_KEYS
 // keys after the click, and any typed within IME_RESYNC_SETTLE_MS of it,
 // send the state again.
+// The IME on key is sent again only once, right after the first character.
+// Once two kana are typed, the IME converts them live, and an IME on key then
+// picks the conversion, which the next key commits. So a key typing two kana,
+// as ann, gets it after its first character (ime_char_sent).
 // The IME may also take the key after the IME key before it applies that,
 // so the key waits IME_RESYNC_WAIT_MS after it.
 #define IME_RESYNC_SETTLE_MS 500
 #define IME_RESYNC_SETTLE_KEYS 2
 #define IME_RESYNC_WAIT_MS 20
+// A page that moves the focus on the first key takes a moment to do it, and
+// drops an IME key sent before then. Between the keys of one press, the IME
+// on key waits IME_RESYNC_FOCUS_MS after the first character.
+#define IME_RESYNC_FOCUS_MS 50
 
 static uint8_t  ime_settle_keys;
 static uint32_t ime_last_press, ime_switch_time;
@@ -414,6 +428,23 @@ static bool resync_skips(uint16_t k) {
             return true;
     }
     return k >= KC_F1 && k <= KC_F12;
+}
+
+static void send_ime_state(void) {
+    // The IME key sent below ends English as well.
+    ime_eng = false;
+    // Typed without the Shift held for a capital, so the IME sees the plain key.
+    uint8_t mods = get_mods();
+    if (mods) {
+        clear_mods();
+        send_keyboard_report();
+    }
+    tap_code(ime_on ? KC_LNG1 : KC_LNG2);
+    wait_ms(IME_RESYNC_WAIT_MS);
+    if (mods) {
+        set_mods(mods);
+        send_keyboard_report();
+    }
 }
 
 static void ime_resync_track(uint16_t keycode, keyrecord_t *record) {
@@ -452,23 +483,22 @@ static void ime_resync_track(uint16_t keycode, keyrecord_t *record) {
         return;
     }
     if (ime_settle_keys < 255) ime_settle_keys++;
-    if (ime_settling && ime_settle_keys >= IME_RESYNC_SETTLE_KEYS && TIMER_DIFF_32(now, ime_switch_time) >= IME_RESYNC_SETTLE_MS) ime_settling = false;
+    if (ime_settling && ime_settle_keys >= IME_RESYNC_SETTLE_KEYS && (ime_on || TIMER_DIFF_32(now, ime_switch_time) >= IME_RESYNC_SETTLE_MS)) ime_settling = false;
     ime_resync = ime_settling;
-    // The IME key sent below ends English as well.
-    ime_eng = false;
-    // Typed without the Shift held for a capital, so the IME sees the plain key.
-    uint8_t mods = get_mods();
-    if (mods) {
-        clear_mods();
-        send_keyboard_report();
-    }
-    tap_code(ime_on ? KC_LNG1 : KC_LNG2);
-    wait_ms(IME_RESYNC_WAIT_MS);
-    if (mods) {
-        set_mods(mods);
-        send_keyboard_report();
-    }
+    send_ime_state();
 }
+
+// The IME on key after the first character typed by the first key, as a of
+// ann, whether a Vial macro or the kana engine typed it.
+static void ime_char_sent(void) {
+    if (!ime_resync || !ime_on || ime_settle_keys != 1) return;
+    ime_resync   = false;
+    ime_settling = false;
+    wait_ms(IME_RESYNC_FOCUS_MS);
+    send_ime_state();
+}
+
+void dynamic_keymap_macro_key_sent_user(void) { ime_char_sent(); }
 
 static void decide_letter(keypos_t key);
 
