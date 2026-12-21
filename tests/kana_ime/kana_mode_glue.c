@@ -17,4 +17,16 @@ uint16_t keycode_at_keymap_location(uint8_t layer, uint8_t row, uint8_t col) { r
 
 void keyboard_post_init_user(void) { kana_mode_init(); }
 
-bool process_record_user(uint16_t keycode, keyrecord_t *record) { return kana_mode_process_record(keycode, record, ng_pos(record->event.key)); }
+// QK_MACRO_0 stands for the Vial macro of あん, which taps a, n and n.
+bool process_record_user(uint16_t keycode, keyrecord_t *record) {
+    if (!kana_mode_process_record(keycode, record, ng_pos(record->event.key))) return false;
+    if (keycode != QK_MACRO_0) return true;
+    if (record->event.pressed) {
+        static const uint8_t keys[] = {KC_A, KC_N, KC_N};
+        for (uint8_t i = 0; i < sizeof(keys); i++) {
+            tap_code(keys[i]);
+            dynamic_keymap_macro_key_sent_user();
+        }
+    }
+    return false;
+}
