@@ -7,6 +7,7 @@
 #include "kana_mode.h"
 #include "naginata.h"
 #include "keymap_introspection.h"
+#include "combo_layer_tap.h"
 
 #define NG_POS_V 23
 #define NG_POS_M 26
@@ -518,6 +519,11 @@ static void send_bracket_pair(char c) {
 }
 
 bool kana_mode_process_record(uint16_t keycode, keyrecord_t *record, int8_t pos) {
+#ifdef COMBO_ENABLE
+    // A combo typed inside a layer-tap key that turned out to be held types
+    // the keys of the layer instead.
+    if (!combo_layer_tap_process(record)) return false;
+#endif
     uint16_t time    = record->event.time;
     bool     pressed = record->event.pressed;
 
@@ -877,6 +883,9 @@ static void decide_letter(keypos_t key) {
 }
 
 bool pre_process_record_user(uint16_t keycode, keyrecord_t *record) {
+#ifdef COMBO_ENABLE
+    combo_layer_tap_pre_process(keycode, record);
+#endif
     if (record->event.pressed) {
         int8_t pos = ng_pos(record->event.key);
         if (is_plain_pos(pos)) keep_tap_hold[pos] = eng_word || (get_mods() & MOD_MASK_CAG);
